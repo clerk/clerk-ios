@@ -19,6 +19,8 @@ struct AuthConfig: Equatable {
   var persistsIdentifiers: Bool = true
 
   var unsafeMetadata: JSON?
+
+  var preferredEmailStrategy: FactorStrategy?
 }
 
 #endif
