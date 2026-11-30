@@ -11,7 +11,7 @@ A new user types a new email address or phone number into AuthView in sign-up mo
 ## How to get to it (user POV)
 
 - Open AuthView in sign-up mode (`authMode: 'signUp'`), type a new email address, and tap Continue.
-- AuthView in `signInOrUp` mode, which a launch with no `authMode` gets, also signs up an address that no user has. Its sign-in fails with `form_identifier_not_found`, so AuthView signs up with the address instead and shows the same code screen (`AuthStartView.swift`, `signIn(withSignUp:)`). No committed spec launches in that mode.
+- AuthView in `signInOrUp` mode, which a launch with no `authMode` gets, also signs up an address that no user has. Its sign-in fails with `form_identifier_not_found`, so AuthView signs up with the address instead and shows the same code screen (`AuthStartView.swift`, `signIn(withSignUp:)`). `auth-start` and `sign-in-phone-code/complete` launch in that mode, but none types an address that no user has, so no committed spec drives this sign-up.
 - Type the code, then a password, and tap Continue.
 - For a phone sign-up, tap `Use phone number` on the start screen, type the number, and tap Continue. Type the SMS code, then the email address, its code, and a password.
 
