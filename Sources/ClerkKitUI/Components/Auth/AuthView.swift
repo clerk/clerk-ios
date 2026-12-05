@@ -361,6 +361,9 @@ extension AuthView {
   /// an email strategy and the preferred one is available for the email address being signed
   /// in with. A passkey, password, phone code, or SSO first factor is never replaced.
   ///
+  /// Sign-up email verification also uses this preference when the instance enables it.
+  /// An existing verification keeps its current strategy.
+  ///
   /// - Parameter strategy: The email strategy to start on. `nil`, the default, keeps the
   ///   default behavior.
   /// - Returns: A view with the preferred email strategy configured.
