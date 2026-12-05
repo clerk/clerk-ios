@@ -25,7 +25,8 @@ struct SignUpEmailVerificationStrategyTests {
       abandonAt: .distantFuture
     )
 
-    #expect(signUp.emailVerificationStrategy == .emailLink)
+    #expect(signUp.emailVerificationStrategy() == .emailLink)
+    #expect(signUp.emailVerificationStrategy(preferredEmailStrategy: .emailCode) == .emailLink)
   }
 
   @Test
@@ -43,7 +44,8 @@ struct SignUpEmailVerificationStrategyTests {
       abandonAt: .distantFuture
     )
 
-    #expect(signUp.emailVerificationStrategy == .emailCode)
+    #expect(signUp.emailVerificationStrategy() == .emailCode)
+    #expect(signUp.emailVerificationStrategy(preferredEmailStrategy: .emailLink) == .emailCode)
   }
 
   @Test
@@ -65,7 +67,8 @@ struct SignUpEmailVerificationStrategyTests {
       abandonAt: .distantFuture
     )
 
-    #expect(signUp.emailVerificationStrategy == .emailLink)
+    #expect(signUp.emailVerificationStrategy() == .emailLink)
+    #expect(signUp.emailVerificationStrategy(preferredEmailStrategy: .emailCode) == .emailLink)
   }
 
   @Test
@@ -85,7 +88,26 @@ struct SignUpEmailVerificationStrategyTests {
       abandonAt: .distantFuture
     )
 
-    #expect(signUp.emailVerificationStrategy == .emailCode)
+    #expect(signUp.emailVerificationStrategy() == .emailCode)
+    #expect(signUp.emailVerificationStrategy(preferredEmailStrategy: .emailLink) == .emailCode)
+  }
+
+  @Test(arguments: [FactorStrategy.emailCode, .emailLink, .password])
+  func preferredStrategyRoutesSignUpWhenAvailable(preference: FactorStrategy) {
+    var environment = Clerk.Environment.mock
+    environment.userSettings.attributes["email_address"]?.verifications = ["email_link", "email_code"]
+    Clerk.shared.environment = environment
+    let signUp = SignUp(
+      id: "sign_up_123", status: .missingRequirements,
+      requiredFields: [.emailAddress], optionalFields: [], missingFields: [],
+      unverifiedFields: [.emailAddress], verifications: [:],
+      emailAddress: "test@example.com", passwordEnabled: false, abandonAt: .distantFuture
+    )
+    let navigation = AuthNavigation(preferredEmailStrategy: preference)
+    navigation.setToStepForStatus(signUp: signUp)
+    let expected: AuthView.Destination = preference == .emailCode
+      ? .signUpCode(.email("test@example.com")) : .signUpEmailLink
+    #expect(navigation.path == [expected])
   }
 }
 
