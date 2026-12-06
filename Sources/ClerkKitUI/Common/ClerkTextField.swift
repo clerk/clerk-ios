@@ -25,6 +25,7 @@ struct ClerkTextField: View {
   let titleKey: LocalizedStringKey
   @Binding var text: String
   let isSecure: Bool
+  let isNewPassword: Bool
   let fieldState: FieldState
   let isEnabled: Bool
   let accessibilityIdentifier: String
@@ -33,6 +34,7 @@ struct ClerkTextField: View {
     _ titleKey: LocalizedStringKey,
     text: Binding<String>,
     isSecure: Bool = false,
+    isNewPassword: Bool = false,
     fieldState: FieldState = .default,
     isEnabled: Bool = true,
     accessibilityIdentifier: String = ""
@@ -40,6 +42,7 @@ struct ClerkTextField: View {
     self.titleKey = titleKey
     _text = text
     self.isSecure = isSecure
+    self.isNewPassword = isNewPassword
     self.fieldState = fieldState
     self.isEnabled = isEnabled
     self.accessibilityIdentifier = accessibilityIdentifier
@@ -114,7 +117,7 @@ struct ClerkTextField: View {
             secureFieldRefresh.refreshIfNeeded(isFocused: newValue != nil)
           }
           .onChange(of: text) { oldValue, newValue in
-            guard isSecure else { return }
+            guard isSecure, isNewPassword else { return }
             secureFieldRefresh.textChanged(from: oldValue, to: newValue)
             secureFieldRefresh.refreshIfNeeded(isFocused: focused != nil)
           }
@@ -187,9 +190,10 @@ struct ClerkTextField: View {
   }
 }
 
-/// iOS draws text that AutoFill inserts into a secure field with a stale dark
-/// color, so the dots turn black on a dark input. Setting the field's text again
-/// clears it. Rebuilding the field would also clear it, but iOS takes the
+/// iOS draws a strong password that AutoFill inserts into a new-password field
+/// with a stale dark color, so the dots turn black on a dark input. A saved
+/// password that AutoFill inserts draws correctly. Setting the field's text
+/// again clears it. Rebuilding the field would also clear it, but iOS takes the
 /// field leaving the screen as the form being sent and offers to save the
 /// password early. So the field briefly shows a value with the same number of
 /// dots, and then the real text again. The field is disabled meanwhile, because
