@@ -14,7 +14,7 @@ A signed-in user opens their profile from UserButton, sees their own account, an
 ## How to get to it (user POV)
 
 - Tap the avatar UserButton on the home screen.
-- In the profile, tap `Manage account` or `Security`, then tap the back button.
+- In the profile, tap `Manage account` or `Security`, then tap the back button. When the profile shows its list beside the page, there's no back button; tap another row in the list instead.
 - Tap `Sign out` on the home screen, or the `Sign out` row in the profile.
 - Open the profile, tap `Security`, tap `Delete account`, type `DELETE`, and confirm.
 
