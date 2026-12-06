@@ -46,7 +46,7 @@ Preconditions:
 - Manage account shows the number as `+1 (201) 555‑01xx`, with a non-breaking hyphen (U+2011) before the last four digits. `asShownByClerk` in `specs/phone.ts` builds that text.
 - The section headers of Manage account and Security, and `Edit profile`, have no identifier, so those checks use text.
 - The Security screen lists the active devices with the public IP address of the machine that runs the simulator. No spec takes a screenshot while that list is on screen, and the video of a run shows it.
-- Manage account and Security open inside the profile's sheet, under a navigation bar with a `Back` button. `host.back()` taps it and returns from each to the profile.
+- On the single stack, Manage account and Security open inside the profile's sheet, under a navigation bar with a `Back` button. `host.back()` taps it and returns from each to the profile. In the split, which only a by-hand run can reach, they're the first page of the right column with no `Back` button; tap another row in the list to change the page.
 - The profile shows `Add account` only in multi-session mode (`UserProfileView.swift`). The standard settings turn multi-session mode on.
 - A seeded user has no name, so the profile header shows only the avatar and `Edit profile`. The email appears under `Manage account`.
 - The host shows a spinner while the ticket sign-in runs. `host.launch` returns once the home shows the user, and fails with the reason when the sign-in fails.
