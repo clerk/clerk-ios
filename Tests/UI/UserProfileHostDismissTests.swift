@@ -33,7 +33,7 @@ struct UserProfileHostDismissTests {
   }
 
   @Test
-  func signingOutRunsTheHostDismissActionWhenTheViewIsNotPresented() async throws {
+  func signingOutRunsTheHostDismissActionOnceWhenTheViewIsNotPresented() async throws {
     let clerk = Clerk.mock
     var hostDismissCount = 0
     let (window, _) = try await show(clerk: clerk) { hostDismissCount += 1 }
@@ -41,7 +41,7 @@ struct UserProfileHostDismissTests {
 
     clerk.setClientFromIdentityController(.mockSignedOut)
 
-    for _ in 0 ..< 200 where hostDismissCount == 0 {
+    for _ in 0 ..< 50 {
       window.layoutIfNeeded()
       try await Task.sleep(for: .milliseconds(10))
     }

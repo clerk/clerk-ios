@@ -130,9 +130,8 @@ extension UserProfileDeleteAccountConfirmationView {
       try await user.delete()
       forgetBiometricLocalCredentials(deletedUserID: deletedUserID)
       let shouldPresentAccountSwitcher = clerk.auth.sessions.count > 1
-      let shouldDismissUserProfile = clerk.user == nil && !shouldPresentAccountSwitcher
       dismiss()
-      builtInRouter.dismiss(shouldDismissUserProfile ? .exitUserProfile : .popToRoot)
+      builtInRouter.dismiss(.popToRoot)
       if shouldPresentAccountSwitcher {
         navigation.accountSwitcherIsPresented = true
       }
