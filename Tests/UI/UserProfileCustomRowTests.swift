@@ -30,6 +30,32 @@ struct UserProfileCustomRowTests {
   }
 
   @Test
+  func actionRowsAreNumberedWithinTheirOwnPlacement() {
+    let besideSwitchAccount = UserProfileCustomRow<String>(title: "Invite", icon: .system(name: "person.badge.plus"), placement: .after(.switchAccount)) {}
+    let help = UserProfileCustomRow<String>(title: "Help", icon: .system(name: "questionmark.circle"), placement: .sectionEnd(.account)) {}
+    let billing = UserProfileCustomRow(route: "billing", title: "Billing", icon: .system(name: "creditcard"), placement: .sectionEnd(.account))
+
+    var withSwitchAccount = UserProfileCustomRowOccurrences<String>()
+    let occurrencesWithSwitchAccount = [besideSwitchAccount, help, billing].map { withSwitchAccount.next(for: $0) }
+    var withoutSwitchAccount = UserProfileCustomRowOccurrences<String>()
+    let occurrencesWithoutSwitchAccount = [help, billing].map { withoutSwitchAccount.next(for: $0) }
+
+    #expect(occurrencesWithSwitchAccount == [0, 0, 0])
+    #expect(occurrencesWithoutSwitchAccount == [0, 0])
+    #expect(UserProfileActionRowSlot(besideSwitchAccount.placement) != UserProfileActionRowSlot(help.placement))
+  }
+
+  @Test
+  func actionRowsInTheSamePlacementAreNumberedInOrder() {
+    let first = UserProfileCustomRow<String>(title: "Export", icon: .system(name: "square.and.arrow.up"), placement: .before(.signOut)) {}
+    let second = UserProfileCustomRow<String>(title: "Help", icon: .system(name: "questionmark.circle"), placement: .before(.signOut)) {}
+
+    var occurrences = UserProfileCustomRowOccurrences<String>()
+
+    #expect([first, second].map { occurrences.next(for: $0) } == [0, 1])
+  }
+
+  @Test
   func actionRowsKeepTheirPlacement() {
     let row = UserProfileCustomRow<Never>(
       title: "Help",

@@ -863,18 +863,10 @@ extension UserProfileView {
       result[anchor, default: []].append(customRow)
     }
 
-    var routeOccurrences = [AnyHashable: Int]()
-    var actionCount = 0
+    var occurrences = UserProfileCustomRowOccurrences<Route>()
 
     func nextCustomRow(_ customRow: UserProfileCustomRow<Route>) -> UserProfileListRow<Route> {
-      guard let route = customRow.route else {
-        defer { actionCount += 1 }
-        return .custom(customRow, occurrence: actionCount)
-      }
-      let key = AnyHashable(route)
-      let occurrence = routeOccurrences[key, default: 0]
-      routeOccurrences[key] = occurrence + 1
-      return .custom(customRow, occurrence: occurrence)
+      .custom(customRow, occurrence: occurrences.next(for: customRow))
     }
 
     var rows: [UserProfileListRow<Route>] = sectionStartRows.map(nextCustomRow)
@@ -939,7 +931,7 @@ private enum UserProfileListRow<Route: Hashable>: Identifiable {
       if let route = row.route {
         .custom(route: route, occurrence: occurrence)
       } else {
-        .customAction(occurrence: occurrence)
+        .customAction(slot: UserProfileActionRowSlot(row.placement), occurrence: occurrence)
       }
     }
   }
@@ -958,7 +950,42 @@ private struct UserProfileDetailIdentity<Route: Hashable>: Hashable {
 private enum UserProfileListRowID<Route: Hashable>: Hashable {
   case builtIn(UserProfileRow)
   case custom(route: Route, occurrence: Int)
-  case customAction(occurrence: Int)
+  case customAction(slot: UserProfileActionRowSlot, occurrence: Int)
+}
+
+enum UserProfileActionRowSlot: Hashable {
+  case sectionStart
+  case sectionEnd
+  case before(UserProfileRow)
+  case after(UserProfileRow)
+
+  init(_ placement: UserProfileCustomRowPlacement) {
+    switch placement {
+    case .sectionStart:
+      self = .sectionStart
+    case .sectionEnd:
+      self = .sectionEnd
+    case .before(let row):
+      self = .before(row)
+    case .after(let row):
+      self = .after(row)
+    }
+  }
+}
+
+struct UserProfileCustomRowOccurrences<Route: Hashable> {
+  private var routes: [Route: Int] = [:]
+  private var actions: [UserProfileActionRowSlot: Int] = [:]
+
+  mutating func next(for row: UserProfileCustomRow<Route>) -> Int {
+    if let route = row.route {
+      defer { routes[route, default: 0] += 1 }
+      return routes[route, default: 0]
+    }
+    let slot = UserProfileActionRowSlot(row.placement)
+    defer { actions[slot, default: 0] += 1 }
+    return actions[slot, default: 0]
+  }
 }
 
 #Preview("Dismissible") {
