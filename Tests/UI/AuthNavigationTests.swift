@@ -199,6 +199,54 @@ struct AuthNavigationTests {
     #expect(navigation.path == [.signInSetNewPassword(token: nil)])
   }
 
+  #if os(iOS)
+  @Test
+  func signInNeedsFirstFactorRoutesToTheDefaultEmailFactorWithoutAPreferredEmailStrategy() {
+    let navigation = AuthNavigation()
+
+    navigation.setToStepForStatus(signIn: signInWithEmailLinkAndEmailCode())
+
+    #expect(navigation.path == [.signInFactorOne(factor: .mockEmailLink)])
+  }
+
+  @Test
+  func signInNeedsFirstFactorRoutesToThePreferredEmailStrategy() {
+    let navigation = AuthNavigation(preferredEmailStrategy: .emailCode)
+
+    navigation.setToStepForStatus(signIn: signInWithEmailLinkAndEmailCode())
+
+    #expect(navigation.path == [.signInFactorOne(factor: .mockEmailCode)])
+  }
+
+  @Test
+  func signInNeedsFirstFactorRoutesToAPreferredEmailStrategySetAfterCreation() {
+    let navigation = AuthNavigation()
+    let signIn = signInWithEmailLinkAndEmailCode()
+
+    navigation.preferredEmailStrategy = .emailCode
+    navigation.setToStepForStatus(signIn: signIn)
+    navigation.preferredEmailStrategy = nil
+    navigation.setToStepForStatus(signIn: signIn)
+
+    #expect(navigation.path == [
+      .signInFactorOne(factor: .mockEmailCode),
+      .signInFactorOne(factor: .mockEmailLink),
+    ])
+  }
+
+  private func signInWithEmailLinkAndEmailCode() -> SignIn {
+    configureClerkForTesting()
+    Clerk.shared.environment = .mock
+
+    return SignIn(
+      id: "sign_in_123",
+      status: .needsFirstFactor,
+      identifier: Factor.mockEmailLink.safeIdentifier,
+      supportedFirstFactors: [.mockEmailLink, .mockEmailCode]
+    )
+  }
+  #endif
+
   @Test
   func signInUnrecognizedStatusRoutesToGetHelp() {
     let navigation = AuthNavigation()

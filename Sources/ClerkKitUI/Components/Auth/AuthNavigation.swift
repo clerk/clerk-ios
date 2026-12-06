@@ -14,7 +14,11 @@ import SwiftUI
 final class AuthNavigation {
   var path: [AuthView.Destination] = []
 
-  init() {}
+  var preferredEmailStrategy: FactorStrategy?
+
+  init(preferredEmailStrategy: FactorStrategy? = nil) {
+    self.preferredEmailStrategy = preferredEmailStrategy
+  }
 
   @MainActor
   func setToStepForStatus(signIn: SignIn) {
@@ -24,7 +28,7 @@ final class AuthNavigation {
     case .needsIdentifier:
       path = []
     case .needsFirstFactor:
-      guard let factor = signIn.startingFirstFactor else {
+      guard let factor = signIn.startingFirstFactor(preferredEmailStrategy: preferredEmailStrategy) else {
         ClerkLogger.info("Navigating to GetHelp: No starting first factor available for sign-in", force: true)
         path.append(AuthView.Destination.getHelp(.signIn))
         return
