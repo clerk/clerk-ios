@@ -18,6 +18,8 @@ struct UserProfileDeleteAccountConfirmationView: View {
 
   @State private var deleteAccount = ""
   @State private var error: Error?
+  @State private var confirmingUserID: String?
+  @State private var isDeleting = false
   @FocusState private var isFocused: Bool
 
   private var user: User? {
@@ -102,13 +104,27 @@ struct UserProfileDeleteAccountConfirmationView: View {
     #endif
     .background(theme.colors.background)
     .presentationBackground(theme.colors.background)
+    .onFirstAppear {
+      confirmingUserID = clerk.user?.id
+    }
+    .onChange(of: clerk.user?.id) { _, userID in
+      if !isDeleting, userID != confirmingUserID {
+        dismiss()
+      }
+    }
+    .onChange(of: isDeleting) { _, isDeleting in
+      if !isDeleting, clerk.user?.id != confirmingUserID {
+        dismiss()
+      }
+    }
   }
 }
 
 extension UserProfileDeleteAccountConfirmationView {
   private func deleteAccount() async {
-    guard let user else { return }
+    guard let user, user.id == confirmingUserID else { return }
 
+    isDeleting = true
     do {
       let deletedUserID = user.id
       try await user.delete()
@@ -121,8 +137,11 @@ extension UserProfileDeleteAccountConfirmationView {
         navigation.accountSwitcherIsPresented = true
       }
     } catch {
-      self.error = error
+      isDeleting = false
       ClerkLogger.error("Failed to delete account", error: error)
+      if clerk.user?.id == confirmingUserID {
+        self.error = error
+      }
     }
   }
 
