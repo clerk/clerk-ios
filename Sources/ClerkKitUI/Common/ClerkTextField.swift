@@ -11,6 +11,7 @@ struct ClerkTextField: View {
   @Environment(\.clerkTheme) private var theme
   @State private var reservedHeight: CGFloat?
   @State private var revealText = false
+  @State private var secureFieldRefresh = SecureFieldRefresh()
   @FocusState private var focused: Field?
 
   enum Field {
@@ -53,6 +54,13 @@ struct ClerkTextField: View {
     return reservedHeight * 0.333
   }
 
+  private var secureFieldText: Binding<String> {
+    Binding(
+      get: { secureFieldRefresh.displayedText(text) },
+      set: { text = $0 }
+    )
+  }
+
   var body: some View {
     HStack(spacing: 8) {
       ZStack(alignment: .leading) {
@@ -76,11 +84,16 @@ struct ClerkTextField: View {
               }
 
             if isSecure {
-              SecureField("", text: $text)
+              SecureField("", text: secureFieldText)
                 .accessibilityLabel(Text(titleKey, bundle: .module))
                 .accessibilityHidden(revealText)
                 .zIndex(revealText ? 0 : 1)
                 .focused($focused, equals: .secure)
+                .task(id: secureFieldRefresh.isSwapped) {
+                  guard secureFieldRefresh.isSwapped else { return }
+                  try? await Task.sleep(for: .milliseconds(50))
+                  secureFieldRefresh.finishRefresh()
+                }
                 .animation(.default) {
                   $0.opacity(isSecure && !revealText ? 1 : 0)
                 }
@@ -97,6 +110,12 @@ struct ClerkTextField: View {
             if newValue != nil {
               focused = revealText ? .regular : .secure
             }
+            secureFieldRefresh.refreshIfNeeded(isFocused: newValue != nil)
+          }
+          .onChange(of: text) { oldValue, newValue in
+            guard isSecure else { return }
+            secureFieldRefresh.textChanged(from: oldValue, to: newValue)
+            secureFieldRefresh.refreshIfNeeded(isFocused: focused != nil)
           }
           .onChange(of: revealText) { _, _ in
             if focused == .regular {
@@ -164,6 +183,41 @@ struct ClerkTextField: View {
       isFocused: focused != nil,
       state: fieldState == .error ? .error : .default
     )
+  }
+}
+
+/// iOS draws text that AutoFill inserts into a secure field with a stale dark
+/// color, so the dots turn black on a dark input. Setting the field's text again
+/// clears it. Rebuilding the field would also clear it, but iOS takes the
+/// field leaving the screen as the form being sent and offers to save the
+/// password early. So the field briefly shows a same-length value, which keeps
+/// the dots identical, and then the real text again.
+struct SecureFieldRefresh {
+  private(set) var isSwapped = false
+  private var isPending = false
+
+  mutating func textChanged(from oldValue: String, to newValue: String) {
+    if newValue.count > oldValue.count + 1 {
+      isPending = true
+    }
+  }
+
+  mutating func refreshIfNeeded(isFocused: Bool) {
+    if isFocused {
+      isSwapped = false
+    }
+    guard isPending, !isFocused else { return }
+    isPending = false
+    isSwapped = true
+  }
+
+  mutating func finishRefresh() {
+    isSwapped = false
+  }
+
+  func displayedText(_ text: String) -> String {
+    guard isSwapped, let last = text.last else { return text }
+    return text.dropLast() + (last == "a" ? "b" : "a")
   }
 }
 
