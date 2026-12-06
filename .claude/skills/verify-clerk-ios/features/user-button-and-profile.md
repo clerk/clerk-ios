@@ -36,7 +36,7 @@ Preconditions:
 
 | State | Where the app decides | What it takes |
 | --- | --- | --- |
-| The profile's list beside the selected page on a wide screen | `UserProfileView.swift`, `usesSplitLayout` | A host that shows `UserProfileView` full screen at least 700 points wide with a regular width, such as an iPad, an open iPhone Duo, or a large iPhone in landscape. E2EHost opens the profile only from UserButton, in a sheet, and a sheet has a compact width, so the profile keeps one stack there. |
+| The profile's list beside the selected page on a wide screen | `UserProfileView.swift`, `usesSplitLayout` | `UserProfileView` with the automatic layout and no `navigationPath`, given at least 700 points with a regular width: full screen on an iPad, an open iPhone Duo or a large iPhone in landscape, a page-sized sheet on a 13-inch iPad, or UserButton's sheet on a large iPhone in landscape. E2EHost opens the profile only from UserButton's sheet, and the specs run on an iPhone Air in portrait with no way to rotate it, where that sheet has a compact width, so the profile keeps one stack there. |
 
 ## Gotchas
 
