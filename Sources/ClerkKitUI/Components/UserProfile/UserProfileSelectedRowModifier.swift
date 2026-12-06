@@ -19,4 +19,10 @@ struct UserProfileSelectedRowModifier: ViewModifier {
   }
 }
 
+extension View {
+  func userProfileSelectedRow(_ isSelected: Bool) -> some View {
+    modifier(UserProfileSelectedRowModifier(isSelected: isSelected))
+  }
+}
+
 #endif

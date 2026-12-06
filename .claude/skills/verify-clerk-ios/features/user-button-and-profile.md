@@ -34,9 +34,9 @@ Preconditions:
 
 ## States a spec cannot reach
 
-| State | Where the app decides | Why |
+| State | Where the app decides | What it takes |
 | --- | --- | --- |
-| The profile's list beside the selected page on a wide screen | `UserProfileView.swift`, `usesSplitLayout` | E2EHost opens the profile only from UserButton, in a sheet. A sheet has a compact width, so the profile keeps one stack. The split also needs the profile to be at least 700 points wide. Reaching it takes a host that shows `UserProfileView` full screen on an iPad, an open iPhone Duo, or a large iPhone in landscape. |
+| The profile's list beside the selected page on a wide screen | `UserProfileView.swift`, `usesSplitLayout` | A host that shows `UserProfileView` full screen at least 700 points wide with a regular width, such as an iPad, an open iPhone Duo, or a large iPhone in landscape. E2EHost opens the profile only from UserButton, in a sheet, and a sheet has a compact width, so the profile keeps one stack there. |
 
 ## Gotchas
 

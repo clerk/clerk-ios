@@ -115,8 +115,10 @@ public struct UserProfileView<Route: Hashable, Destination: View>: View {
   @State private var updateProfileIsPresented = false
   @State private var initialPathCount = 0
   @State private var internalPath = NavigationPath()
+  @State private var internalPages = UserProfilePushedPages<UserProfileSelection<Route>>()
   @State private var selection: UserProfileSelection<Route>?
   @State private var detailPath = NavigationPath()
+  @State private var detailPages = UserProfilePushedPages<UserProfileSelection<Route>>()
   @State private var availableWidth: CGFloat?
   @State private var sheetNavigation = UserProfileSheetNavigation()
   @State private var codeLimiter = CodeLimiter()
@@ -251,21 +253,25 @@ public struct UserProfileView<Route: Hashable, Destination: View>: View {
       availableWidth = width
     }
     .onChange(of: clerk.user?.id) { _, _ in
-      detailPath = NavigationPath()
+      clearDetailPath()
     }
     .onChange(of: usesSplitLayout && offeredSelection != selection) { _, selectionWasWithdrawn in
       if selectionWasWithdrawn {
         selection = nil
-        detailPath = NavigationPath()
+        clearDetailPath()
       }
     }
     .onChange(of: usesSplitLayout) { _, isSplit in
       moveNavigation(toSplit: isSplit)
     }
     .onChange(of: internalPath.count) { _, count in
+      internalPages.pathCountChanged(to: count)
       if count == 0, !usesSplitLayout {
         selection = nil
       }
+    }
+    .onChange(of: detailPath.count) { _, count in
+      detailPages.pathCountChanged(to: count)
     }
   }
 
@@ -365,12 +371,14 @@ extension UserProfileView {
   }
 
   private var offeredSelection: UserProfileSelection<Route>? {
-    if case .custom(let route) = selection,
-       !(profileListRows + accountListRows).contains(where: { $0.customRoute == route })
-    {
+    if case .custom(let route) = selection, !offersRow(for: route) {
       return nil
     }
     return selection
+  }
+
+  private func offersRow(for route: Route) -> Bool {
+    (profileListRows + accountListRows).contains { $0.customRoute == route }
   }
 
   private var displayedSelection: UserProfileSelection<Route> {
@@ -389,6 +397,7 @@ extension UserProfileView {
     } else {
       selection = .builtIn(destination)
       internalPath.append(destination)
+      internalPages.push(.builtIn(destination))
     }
   }
 
@@ -408,34 +417,60 @@ extension UserProfileView {
       navigationPath.wrappedValue.append(route)
     } else if usesSplitLayout {
       detailPath.append(route)
+      detailPages.push(.custom(route))
     } else {
+      if internalPath.isEmpty, offersRow(for: route) {
+        selection = .custom(route)
+      }
       internalPath.append(route)
+      internalPages.push(.custom(route))
     }
   }
 
   private func select(_ newSelection: UserProfileSelection<Route>) {
     selection = newSelection
+    clearDetailPath()
+  }
+
+  private func clearDetailPath() {
     detailPath = NavigationPath()
+    detailPages = UserProfilePushedPages()
   }
 
   private func moveNavigation(toSplit isSplit: Bool) {
     guard navigationPath == nil else { return }
 
     if isSplit {
+      let pages = UserProfileLayoutTransition.splitDetailPages(
+        fromStack: internalPages.knownPages,
+        selection: offeredSelection
+      )
       internalPath = NavigationPath()
+      internalPages = UserProfilePushedPages()
+      detailPath = Self.navigationPath(for: pages)
+      detailPages = UserProfilePushedPages(pages)
     } else {
-      detailPath = NavigationPath()
-      var path = NavigationPath()
-      switch offeredSelection {
+      let pages = UserProfileLayoutTransition.stackPages(
+        fromSplitDetail: detailPages.knownPages,
+        selection: offeredSelection
+      )
+      clearDetailPath()
+      internalPath = Self.navigationPath(for: pages)
+      internalPages = UserProfilePushedPages(pages)
+    }
+  }
+
+  private static func navigationPath(for pages: [UserProfileSelection<Route>]) -> NavigationPath {
+    var path = NavigationPath()
+    for page in pages {
+      switch page {
       case .builtIn(let destination):
         path.append(destination)
       case .custom(let route):
         path.append(route)
-      case nil:
-        break
       }
-      internalPath = path
     }
+    return path
   }
 
   private func dismissAction(_ action: UserProfileDismissAction) {
@@ -446,10 +481,11 @@ extension UserProfileView {
       let entriesToRemove = min(max(currentCount - initialPathCount + extraRemoval, 0), currentCount)
       navigationPath.wrappedValue.removeLast(entriesToRemove)
     } else if action == .popToRoot, usesSplitLayout {
-      detailPath = NavigationPath()
+      clearDetailPath()
     } else {
       internalPath = NavigationPath()
-      detailPath = NavigationPath()
+      internalPages = UserProfilePushedPages()
+      clearDetailPath()
       selection = nil
       if action == .exitUserProfile, isDismissible {
         dismiss()
@@ -718,7 +754,7 @@ extension UserProfileView {
       UserProfileRowView(icon: icon, text: text, bundle: bundle)
         .overlayProgressView(isActive: isRunning)
     }
-    .modifier(UserProfileSelectedRowModifier(isSelected: isSelected))
+    .userProfileSelectedRow(isSelected)
     .overlay(alignment: .bottom) {
       SeparatorLine()
     }
