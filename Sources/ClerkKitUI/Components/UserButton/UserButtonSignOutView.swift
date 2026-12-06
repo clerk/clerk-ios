@@ -31,9 +31,7 @@ struct UserButtonSignOutView: View {
           .padding(.vertical, 16)
           .padding(.horizontal, 24)
           .overlay(alignment: .bottom) {
-            Rectangle()
-              .frame(height: 1)
-              .foregroundStyle(theme.colors.border)
+            SeparatorLine()
           }
       }
 
@@ -44,9 +42,7 @@ struct UserButtonSignOutView: View {
           .overlayProgressView(isActive: isRunning)
       }
       .overlay(alignment: .bottom) {
-        Rectangle()
-          .frame(height: 1)
-          .foregroundStyle(theme.colors.border)
+        SeparatorLine()
       }
       .buttonStyle(.pressedBackground)
       .simultaneousGesture(TapGesture())
@@ -62,8 +58,12 @@ struct UserButtonSignOutView: View {
       try await clerk.auth.signOut(sessionId: sessionId)
       dismiss()
     } catch {
-      self.error = error
       ClerkLogger.error("Failed to sign out", error: error)
+      guard clerk.session != nil else {
+        dismiss()
+        return
+      }
+      self.error = error
     }
   }
 }

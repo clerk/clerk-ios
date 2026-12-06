@@ -7,6 +7,7 @@ enum E2EIdentifiers {
   enum Auth {
     static let signIn = "e2e.auth.signIn"
     static let signInFullScreen = "e2e.auth.signInFullScreen"
+    static let signInPreferringEmailCode = "e2e.auth.signInPreferringEmailCode"
     static let signedIn = "e2e.auth.signedIn"
     static let signedOut = "e2e.auth.signedOut"
     static let signOut = "e2e.auth.signOut"
