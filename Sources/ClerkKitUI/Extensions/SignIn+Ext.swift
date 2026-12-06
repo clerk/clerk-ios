@@ -17,6 +17,26 @@ extension SignIn {
       : factorWhenOtpIsPreferred
   }
 
+  @MainActor
+  func startingFirstFactor(preferredEmailStrategy: FactorStrategy?) -> Factor? {
+    guard let startingFirstFactor else { return nil }
+    return emailFactor(for: preferredEmailStrategy, replacing: startingFirstFactor) ?? startingFirstFactor
+  }
+
+  private func emailFactor(for preferredStrategy: FactorStrategy?, replacing factor: Factor) -> Factor? {
+    guard let preferredStrategy,
+          preferredStrategy.isEmailCodeOrLink,
+          factor.strategy.isEmailCodeOrLink,
+          factor.strategy != preferredStrategy
+    else {
+      return nil
+    }
+
+    return supportedFirstFactors?.first { candidate in
+      candidate.strategy == preferredStrategy && candidate.hasSameEmailAddress(as: factor)
+    }
+  }
+
   var availableFirstFactors: [Factor] {
     supportedFirstFactors?.filter { factor in
       if case .unknown = factor.strategy { return false }
@@ -115,6 +135,25 @@ extension SignIn {
     } else {
       supportedFirstFactors?.first(where: \.isResetFactor)
     }
+  }
+}
+
+extension FactorStrategy {
+  fileprivate var isEmailCodeOrLink: Bool {
+    self == .emailCode || self == .emailLink
+  }
+}
+
+extension Factor {
+  fileprivate func hasSameEmailAddress(as other: Factor) -> Bool {
+    if let emailAddressId, !emailAddressId.isEmpty,
+       let otherEmailAddressId = other.emailAddressId, !otherEmailAddressId.isEmpty
+    {
+      return emailAddressId == otherEmailAddressId
+    }
+
+    guard let safeIdentifier, !safeIdentifier.isEmpty else { return false }
+    return safeIdentifier == other.safeIdentifier
   }
 }
 
