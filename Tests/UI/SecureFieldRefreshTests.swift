@@ -46,6 +46,29 @@ struct SecureFieldRefreshTests {
   }
 
   @Test
+  func selectingAllThenTypingNeverSwaps() {
+    var refresh = SecureFieldRefresh()
+
+    refresh.textChanged(from: "hunter22", to: "x")
+    refresh.refreshIfNeeded(isFocused: false)
+
+    #expect(!refresh.isSwapped)
+  }
+
+  @Test
+  func autoFilledReplacementOfTheSameLengthSwaps() {
+    var refresh = SecureFieldRefresh()
+    refresh.textChanged(from: "", to: generatedPassword)
+    refresh.refreshIfNeeded(isFocused: false)
+    refresh.finishRefresh()
+
+    refresh.textChanged(from: generatedPassword, to: "pemtac-7nybDu-hirqox")
+    refresh.refreshIfNeeded(isFocused: false)
+
+    #expect(refresh.isSwapped)
+  }
+
+  @Test
   func oneAutoFillSwapsOnce() {
     var refresh = SecureFieldRefresh()
 
@@ -55,17 +78,6 @@ struct SecureFieldRefreshTests {
     refresh.refreshIfNeeded(isFocused: false)
 
     #expect(!refresh.isSwapped)
-  }
-
-  @Test
-  func focusingTheFieldEndsTheSwap() {
-    var refresh = SecureFieldRefresh()
-    refresh.textChanged(from: "", to: generatedPassword)
-    refresh.refreshIfNeeded(isFocused: false)
-
-    refresh.refreshIfNeeded(isFocused: true)
-
-    #expect(refresh.displayedText(generatedPassword) == generatedPassword)
   }
 
   @Test
@@ -79,6 +91,19 @@ struct SecureFieldRefreshTests {
     #expect(shown != generatedPassword)
     #expect(shown.count == generatedPassword.count)
     #expect(refresh.displayedText("passworda") == "passwordb")
+  }
+
+  @Test
+  func swappedTextKeepsTheUTF16LengthTheFieldMasks() {
+    var refresh = SecureFieldRefresh()
+    let password = "Test👩‍👩‍👧‍👦"
+    refresh.textChanged(from: "", to: password)
+    refresh.refreshIfNeeded(isFocused: false)
+
+    let shown = refresh.displayedText(password)
+
+    #expect(shown != password)
+    #expect(shown.utf16.count == password.utf16.count)
   }
 
   @Test

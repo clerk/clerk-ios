@@ -89,6 +89,7 @@ struct ClerkTextField: View {
                 .accessibilityHidden(revealText)
                 .zIndex(revealText ? 0 : 1)
                 .focused($focused, equals: .secure)
+                .disabled(secureFieldRefresh.isSwapped)
                 .task(id: secureFieldRefresh.isSwapped) {
                   guard secureFieldRefresh.isSwapped else { return }
                   try? await Task.sleep(for: .milliseconds(50))
@@ -190,22 +191,20 @@ struct ClerkTextField: View {
 /// color, so the dots turn black on a dark input. Setting the field's text again
 /// clears it. Rebuilding the field would also clear it, but iOS takes the
 /// field leaving the screen as the form being sent and offers to save the
-/// password early. So the field briefly shows a same-length value, which keeps
-/// the dots identical, and then the real text again.
+/// password early. So the field briefly shows a value with the same number of
+/// dots, and then the real text again. The field is disabled meanwhile, because
+/// SwiftUI writes a focused field's text back through its binding.
 struct SecureFieldRefresh {
   private(set) var isSwapped = false
   private var isPending = false
 
   mutating func textChanged(from oldValue: String, to newValue: String) {
-    if newValue.count > oldValue.count + 1 {
+    if Self.insertedCount(from: oldValue, to: newValue) > 1 {
       isPending = true
     }
   }
 
   mutating func refreshIfNeeded(isFocused: Bool) {
-    if isFocused {
-      isSwapped = false
-    }
     guard isPending, !isFocused else { return }
     isPending = false
     isSwapped = true
@@ -217,7 +216,24 @@ struct SecureFieldRefresh {
 
   func displayedText(_ text: String) -> String {
     guard isSwapped, let last = text.last else { return text }
-    return text.dropLast() + (last == "a" ? "b" : "a")
+    let replacement = last == "a" ? "b" : String(repeating: "a", count: last.utf16.count)
+    return text.dropLast() + replacement
+  }
+
+  private static func insertedCount(from oldValue: String, to newValue: String) -> Int {
+    let old = Array(oldValue)
+    let new = Array(newValue)
+    var prefix = 0
+    while prefix < old.count, prefix < new.count, old[prefix] == new[prefix] {
+      prefix += 1
+    }
+    var suffix = 0
+    while suffix < old.count - prefix, suffix < new.count - prefix,
+          old[old.count - 1 - suffix] == new[new.count - 1 - suffix]
+    {
+      suffix += 1
+    }
+    return new.count - prefix - suffix
   }
 }
 
