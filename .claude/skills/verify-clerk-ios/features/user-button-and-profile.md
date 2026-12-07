@@ -14,7 +14,7 @@ A signed-in user opens their profile from UserButton, sees their own account, an
 ## How to get to it (user POV)
 
 - Tap the avatar UserButton on the home screen.
-- In the profile, tap `Manage account` or `Security`, then tap the back button.
+- In the profile, tap `Manage account` or `Security`, then tap the back button. When the profile shows its list beside the page, there's no back button; tap another row in the list instead.
 - Tap `Sign out` on the home screen, or the `Sign out` row in the profile.
 - Open the profile, tap `Security`, tap `Delete account`, type `DELETE`, and confirm.
 
@@ -36,7 +36,7 @@ Preconditions:
 
 | State | Where the app decides | What it takes |
 | --- | --- | --- |
-| The profile's list beside the selected page on a wide screen | `UserProfileView.swift`, `usesSplitLayout` | `UserProfileView` with the automatic layout and no `navigationPath`, given at least 700 points with a regular width: full screen on an iPad, an open iPhone Duo or a large iPhone in landscape, a page-sized sheet on a 13-inch iPad, or UserButton's sheet on a large iPhone in landscape. E2EHost opens the profile only from UserButton's sheet, and the specs run on an iPhone Air in portrait with no way to rotate it, where that sheet has a compact width, so the profile keeps one stack there. |
+| The profile's list beside the selected page on a wide screen | `UserProfileView.swift`, `usesSplitLayout` | `UserProfileView` with the automatic layout and no `navigationPath`, given at least 700 points with a regular width: full screen on an iPad, an open iPhone Duo or a large iPhone in landscape, a page-sized sheet on a 13-inch iPad, or UserButton's sheet on a large iPhone in landscape. E2EHost opens the profile only from UserButton's sheet. CLI runs and remote sessions use an iPhone Air in portrait and the harness can't rotate it, so that sheet has a compact width and the profile keeps one stack. A run by hand (`e2e-tests/README.md`) takes any booted simulator in `CLERK_E2E_DEVICE`, so a large iPhone turned to landscape before the run can reach the split. |
 
 ## Gotchas
 
@@ -46,7 +46,7 @@ Preconditions:
 - Manage account shows the number as `+1 (201) 555‑01xx`, with a non-breaking hyphen (U+2011) before the last four digits. `asShownByClerk` in `specs/phone.ts` builds that text.
 - The section headers of Manage account and Security, and `Edit profile`, have no identifier, so those checks use text.
 - The Security screen lists the active devices with the public IP address of the machine that runs the simulator. No spec takes a screenshot while that list is on screen, and the video of a run shows it.
-- Manage account and Security open inside the profile's sheet, under a navigation bar with a `Back` button. `host.back()` taps it and returns from each to the profile.
+- On the single stack, Manage account and Security open inside the profile's sheet, under a navigation bar with a `Back` button. `host.back()` taps it and returns from each to the profile. In the split, which only a by-hand run can reach, they're the first page of the right column with no `Back` button; tap another row in the list to change the page.
 - The profile shows `Add account` only in multi-session mode (`UserProfileView.swift`). The standard settings turn multi-session mode on.
 - A seeded user has no name, so the profile header shows only the avatar and `Edit profile`. The email appears under `Manage account`.
 - The host shows a spinner while the ticket sign-in runs. `host.launch` returns once the home shows the user, and fails with the reason when the sign-in fails.
