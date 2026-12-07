@@ -22,7 +22,7 @@ test('an email sign-up verifies with the email link when the app prefers no emai
     await expect(openEmailApp).toBeVisible();
     await expect(screen.getByText(email)).toBeVisible();
   });
-  await host.screenshot('no-preference');
+  await host.screenshot('sign-up-no-preference');
 });
 
 test('an email sign-up verifies with the email code when the app prefers it', async ({ host, screen }) => {
@@ -38,7 +38,7 @@ test('an email sign-up verifies with the email code when the app prefers it', as
     await new Promise((resolve) => setTimeout(resolve, 3000));
     await expect(code).toBeVisible();
     await expect(screen.getByText(email)).toBeVisible();
-    await host.screenshot('email-code-preferred');
+    await host.screenshot('sign-up-email-code-preferred');
     await host.fill(code, CLERK_TEST_CODE);
     const password = screen.getByTestId('clerk.auth.signUp.password').first();
     await expect(password).toBeVisible({ timeout: 20_000 });
@@ -46,5 +46,5 @@ test('an email sign-up verifies with the email code when the app prefers it', as
     await host.tap(screen.getByTestId('clerk.auth.signUp.continue'));
     await host.expectSignedInAs(email, 30_000);
   });
-  await host.screenshot('signed-up');
+  await host.screenshot('sign-up-email-code-signed-up');
 });
