@@ -13,13 +13,15 @@ test('an email sign-up verifies with the email link when the app prefers no emai
   const email = await host.newEmail();
   await host.launch({ authMode: 'signUp' });
   await host.tap(host.app.signInFullScreen);
-  await host.fill(screen.getByTestId('clerk.auth.start.identifier'), email);
-  await host.tap(screen.getByTestId('clerk.auth.start.continue'));
-  const openEmailApp = screen.getByRole('button', { name: 'Open email app' });
-  await expect(openEmailApp).toBeVisible({ timeout: 20_000 });
-  await new Promise((resolve) => setTimeout(resolve, 3000));
-  await expect(openEmailApp).toBeVisible();
-  await expect(screen.getByText(email)).toBeVisible();
+  await host.evidence('sign up with a new email and no preferred email strategy', async () => {
+    await host.fill(screen.getByTestId('clerk.auth.start.identifier'), email);
+    await host.tap(screen.getByTestId('clerk.auth.start.continue'));
+    const openEmailApp = screen.getByRole('button', { name: 'Open email app' });
+    await expect(openEmailApp).toBeVisible({ timeout: 20_000 });
+    await new Promise((resolve) => setTimeout(resolve, 3000));
+    await expect(openEmailApp).toBeVisible();
+    await expect(screen.getByText(email)).toBeVisible();
+  });
   await host.screenshot('no-preference');
 });
 
