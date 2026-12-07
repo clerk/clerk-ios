@@ -123,6 +123,7 @@ struct UserProfileChangePasswordView: View {
             "New password",
             text: $newPassword,
             isSecure: true,
+            isNewPassword: true,
             accessibilityIdentifier: ClerkAccessibilityIdentifiers.UserProfile.ChangePassword.newPassword
           )
           .textContentType(ClerkE2EEnvironment.isEnabled ? nil : .newPassword)
@@ -133,6 +134,7 @@ struct UserProfileChangePasswordView: View {
             "Confirm password",
             text: $confirmNewPassword,
             isSecure: true,
+            isNewPassword: true,
             accessibilityIdentifier: ClerkAccessibilityIdentifiers.UserProfile.ChangePassword.confirmPassword
           )
           .textContentType(ClerkE2EEnvironment.isEnabled ? nil : .newPassword)
