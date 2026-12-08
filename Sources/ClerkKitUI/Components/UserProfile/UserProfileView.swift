@@ -450,9 +450,7 @@ extension UserProfileView {
     }
     .background(theme.colors.background)
     .overlay(alignment: .top) {
-      Rectangle()
-        .frame(height: 1)
-        .foregroundStyle(theme.colors.border)
+      SeparatorLine()
     }
   }
 
@@ -509,9 +507,7 @@ extension UserProfileView {
         .overlayProgressView(isActive: isRunning)
     }
     .overlay(alignment: .bottom) {
-      Rectangle()
-        .frame(height: 1)
-        .foregroundStyle(theme.colors.border)
+      SeparatorLine()
     }
     .buttonStyle(.pressedBackground)
     .simultaneousGesture(TapGesture())
@@ -593,8 +589,9 @@ extension UserProfileView {
     do {
       try await clerk.auth.signOut(sessionId: sessionId)
     } catch {
-      self.error = error
       ClerkLogger.error("Failed to sign out", error: error)
+      guard clerk.session != nil else { return }
+      self.error = error
     }
   }
 

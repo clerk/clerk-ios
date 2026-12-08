@@ -69,9 +69,7 @@ struct UserProfilePasskeyRow: View {
     .padding(.vertical, 16)
     .overlayProgressView(isActive: isLoading)
     .overlay(alignment: .bottom) {
-      Rectangle()
-        .frame(height: 1)
-        .foregroundStyle(theme.colors.border)
+      SeparatorLine()
     }
     .clerkErrorPresenting($error)
     .clerkSheet(isPresented: $renameIsPresented) {

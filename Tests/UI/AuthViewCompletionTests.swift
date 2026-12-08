@@ -39,6 +39,16 @@ struct AuthViewCompletionTests {
   }
 
   @Test
+  func preferredEmailStrategyReachesNavigationAndSurvivesLaterModifiers() {
+    let authView = AuthView(mode: .signIn)
+      .preferredEmailStrategy(.emailCode)
+      .persistsIdentifiers(false)
+
+    #expect(authView.navigation.preferredEmailStrategy == .emailCode)
+    #expect(AuthView(mode: .signIn).navigation.preferredEmailStrategy == nil)
+  }
+
+  @Test
   func preservesTheExistingTwoArgumentInitializerFunction() {
     let factory: (AuthView.Mode, Bool) -> AuthView = AuthView.init
 

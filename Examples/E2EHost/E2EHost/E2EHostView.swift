@@ -53,6 +53,7 @@ struct E2EHostView: View {
   @State private var launch = Launch.loading
   @State private var authViewIsPresented = false
   @State private var destination: Destination?
+  @State private var preferredEmailStrategy: FactorStrategy?
 
   init(configuration: E2EConfiguration) {
     self.configuration = configuration
@@ -138,6 +139,7 @@ struct E2EHostView: View {
   private var authView: AuthView {
     let authView = AuthView(mode: configuration.authMode, isDismissible: false)
       .persistsIdentifiers(false)
+      .preferredEmailStrategy(preferredEmailStrategy)
 
     return configuration.initialIdentifier.map(authView.initialIdentifier) ?? authView
   }
@@ -208,9 +210,16 @@ struct E2EHostView: View {
         .accessibilityIdentifier(E2EIdentifiers.Auth.signIn)
 
         Button("Sign in full screen") {
+          preferredEmailStrategy = nil
           destination = .authView
         }
         .accessibilityIdentifier(E2EIdentifiers.Auth.signInFullScreen)
+
+        Button("Sign in preferring the email code") {
+          preferredEmailStrategy = .emailCode
+          destination = .authView
+        }
+        .accessibilityIdentifier(E2EIdentifiers.Auth.signInPreferringEmailCode)
 
         Button("Custom sign-in") {
           destination = .customSignIn

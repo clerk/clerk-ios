@@ -152,6 +152,16 @@ struct ReverificationFlowTests {
   }
 
   @Test
+  func completingKeepsTheFactorsTheScreenShowsWhileItFinishes() async {
+    let flow = ReverificationFlow(level: .firstFactor)
+    await flow.handle(verification(.needsFirstFactor, first: [password, email]))
+
+    await flow.handle(verification(.complete))
+
+    #expect(flow.alternativeFactors(to: password, stage: .firstFactor) == [email])
+  }
+
+  @Test
   func anUnknownStatusFails() async {
     let flow = ReverificationFlow(level: .firstFactor)
 

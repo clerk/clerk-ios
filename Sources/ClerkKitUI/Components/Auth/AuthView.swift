@@ -71,7 +71,7 @@ public struct AuthView: View {
   @Environment(\.clerkTheme) private var theme
   @Environment(\.dismiss) var dismiss
   @Environment(\.clerkHostDismissAction) var hostDismissAction
-  @State var navigation = AuthNavigation()
+  @State var navigation: AuthNavigation
 
   @State var authState: AuthState
 
@@ -163,6 +163,7 @@ public struct AuthView: View {
     config: AuthConfig,
     onAuthComplete: @escaping @MainActor () -> Void
   ) {
+    _navigation = State(initialValue: AuthNavigation(preferredEmailStrategy: config.preferredEmailStrategy))
     _authState = State(initialValue: AuthState(mode: mode, config: config))
     self.isDismissible = isDismissible
     self.config = config
@@ -248,6 +249,7 @@ public struct AuthView: View {
     }
     .onChange(of: config) { _, newConfig in
       authState.configure(newConfig)
+      navigation.preferredEmailStrategy = newConfig.preferredEmailStrategy
     }
     .onChange(of: navigation.path.isEmpty) { _, isAtStart in
       if isAtStart {
@@ -352,6 +354,22 @@ extension AuthView {
   public func unsafeMetadata(_ metadata: JSON?) -> AuthView {
     var config = config
     config.unsafeMetadata = metadata
+    return configured(with: config)
+  }
+
+  /// Sets the email strategy that sign-in starts on when an email address can use both the
+  /// email code and the email link. By default, it starts on the email link.
+  ///
+  /// Only `.emailCode` and `.emailLink` have an effect, and only when sign-in would start on
+  /// an email strategy and the preferred one is available for the email address being signed
+  /// in with. A passkey, password, phone code, or SSO first factor is never replaced.
+  ///
+  /// - Parameter strategy: The email strategy to start on. `nil`, the default, keeps the
+  ///   default behavior.
+  /// - Returns: A view with the preferred email strategy configured.
+  public func preferredEmailStrategy(_ strategy: FactorStrategy?) -> AuthView {
+    var config = config
+    config.preferredEmailStrategy = strategy
     return configured(with: config)
   }
 
