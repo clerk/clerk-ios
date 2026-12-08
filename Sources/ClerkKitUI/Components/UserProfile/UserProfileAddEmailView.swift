@@ -103,7 +103,7 @@ struct UserProfileAddEmailView: View {
             .foregroundStyle(theme.colors.foreground)
         }
       }
-      .navigationDestination(for: Destination.self) {
+      .clerkNavigationDestination(for: Destination.self) {
         switch $0 {
         case let .verify(email):
           UserProfileVerifyView(

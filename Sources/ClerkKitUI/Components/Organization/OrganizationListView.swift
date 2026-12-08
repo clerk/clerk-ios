@@ -203,7 +203,7 @@ public struct OrganizationListView: View {
     .navigationBarTitleDisplayMode(.inline)
     #endif
     .preGlassSolidNavBar()
-    .navigationDestination(for: Destination.self) { destination in
+    .clerkNavigationDestination(for: Destination.self) { destination in
       switch destination {
       case .createOrganization:
         createOrganizationContent

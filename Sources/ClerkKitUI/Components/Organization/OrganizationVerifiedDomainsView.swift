@@ -282,7 +282,7 @@ private struct OrganizationDomainVerificationFlowSheet: View {
           dismiss()
         }
       }
-      .navigationDestination(for: Destination.self) { destination in
+      .clerkNavigationDestination(for: Destination.self) { destination in
         switch destination {
         case let .verifyCode(domain, affiliationEmailAddress):
           OrganizationDomainVerifyCodeView(
