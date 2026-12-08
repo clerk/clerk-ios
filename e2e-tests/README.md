@@ -50,6 +50,8 @@ These test files change the instance with `host.useSettings` or `host.useMinimum
 - `specs/features/session-tasks/setup-mfa.e2e.ts`
 - `specs/features/session-tasks/setup-mfa-sms-only.e2e.ts`
 - `specs/features/session-tasks/sign-up-setup-mfa.e2e.ts`
+- `specs/features/sign-in-email-code/preferred-email-strategy.e2e.ts`
+- `specs/features/sign-up/sign-in-or-up.e2e.ts`
 - `specs/features/update-required/update-required.e2e.ts`
 
 A run by hand fails them at that call, because the Platform API key that changes an instance's settings stays with the CLI. Run them through the CLI, for example `e2e-tests/bin/control-clerk-ios run session-tasks` from the repo root.
