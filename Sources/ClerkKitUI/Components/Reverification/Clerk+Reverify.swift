@@ -15,9 +15,10 @@ extension Clerk {
   /// over whatever your app shows, including other sheets, and returns once the user verifies.
   /// Your app doesn't need to set anything up for the sheet.
   ///
-  /// Other calls can share the sheet, so cancelling the calling task doesn't close it. The call
-  /// throws `CancellationError` once the user verifies, or ``ReverificationCancelledError`` if
-  /// they close the sheet.
+  /// Other calls can share the sheet, so cancelling the calling task doesn't close a sheet that's
+  /// up. The call waits for that sheet to close, then throws ``ReverificationCancelledError`` if
+  /// the user closed the sheet this call asked for without verifying, or `CancellationError`
+  /// otherwise.
   ///
   /// ```swift
   /// try await clerk.reverify(.strict)
@@ -40,9 +41,10 @@ extension Clerk {
   /// sheet is presented over whatever your app shows, including other sheets. When the error
   /// names no requirement, or one Clerk can't read, the sheet asks for a second factor.
   ///
-  /// Other calls can share the sheet, so cancelling the calling task doesn't close it. The call
-  /// throws `CancellationError` once the user verifies, or ``ReverificationCancelledError`` if
-  /// they close the sheet, and doesn't run `operation` again.
+  /// Other calls can share the sheet, so cancelling the calling task doesn't close a sheet that's
+  /// up. The call waits for that sheet to close, then throws ``ReverificationCancelledError`` if
+  /// the user closed the sheet this call asked for without verifying, or `CancellationError`
+  /// otherwise. It doesn't run `operation` again.
   ///
   /// ```swift
   /// do {
