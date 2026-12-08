@@ -17,7 +17,7 @@ test('password: wrong password, then the right one completes a first-factor reve
     await host.tap(screen.getByTestId('clerk.reverification.continue'));
     await expect(screen.getByTestId('e2e.home.reverificationResult')).toHaveText('Reverified', { timeout: 30_000 });
   });
-  await host.screenshot('reverified');
+  await host.screenshot('password-reverified');
 });
 
 test('email code, the other methods, a wrong code, then the right one', async ({ host, screen }) => {

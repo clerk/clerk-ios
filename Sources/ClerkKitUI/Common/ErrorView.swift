@@ -20,6 +20,11 @@ struct ErrorView: View {
   let error: Error
   var action: ActionConfig?
 
+  init(error: Error, action: ActionConfig? = nil) {
+    self.error = error
+    self.action = action
+  }
+
   var body: some View {
     VStack(alignment: .leading, spacing: 24) {
       Image("icon-warning", bundle: .module)
