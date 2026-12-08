@@ -60,6 +60,34 @@ struct EnvironmentAttributeAvailabilityTests {
     #expect(environment.totalEnabledFirstFactorMethods == environment.authenticatableSocialProviders.count)
   }
 
+  @Test(arguments: identifierKeys)
+  func signUpAcceptsAnIdentifierEnabledForSignUp(key: String) {
+    let environment = environment(key, enabled: true, usedForFirstFactor: true)
+
+    #expect(environment.signUpAccepts(SignUp.Field(rawValue: key)))
+  }
+
+  @Test(arguments: identifierKeys)
+  func signUpAcceptsAnIdentifierEnabledForSignUpButNotSignIn(key: String) {
+    let environment = environment(key, enabled: true, usedForFirstFactor: false)
+
+    #expect(environment.signUpAccepts(SignUp.Field(rawValue: key)))
+  }
+
+  @Test(arguments: identifierKeys)
+  func signUpRejectsASignInOnlyIdentifier(key: String) {
+    let environment = environment(key, enabled: false, usedForFirstFactor: true)
+
+    #expect(!environment.signUpAccepts(SignUp.Field(rawValue: key)))
+  }
+
+  @Test
+  func signUpRejectsAnEmailWhenOnlyUsernameIsEnabledForSignUp() {
+    let environment = environment("username", enabled: true, usedForFirstFactor: true)
+
+    #expect(!environment.signUpAccepts(.emailAddress))
+  }
+
   @Test
   func signInOnlyIdentifiersAreManageableInTheProfile() {
     #expect(environment("email_address", enabled: false, usedForFirstFactor: true).emailIsAvailable)

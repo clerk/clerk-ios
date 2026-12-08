@@ -512,6 +512,49 @@ extension AuthStartView {
   }
 }
 
+// MARK: - Identifier Attribute
+
+extension AuthStartView {
+  enum IdentifierAttribute {
+    case emailAddress
+    case phoneNumber
+    case username
+
+    var field: SignUp.Field {
+      switch self {
+      case .emailAddress: .emailAddress
+      case .phoneNumber: .phoneNumber
+      case .username: .username
+      }
+    }
+  }
+
+  struct SubmittedIdentifier {
+    let attribute: IdentifierAttribute
+    let value: String
+  }
+
+  var activeIdentifierAttribute: IdentifierAttribute {
+    if phoneNumberInputIsActive {
+      .phoneNumber
+    } else if authState.trimmedAuthStartIdentifier.looksLikeEmailAddress {
+      .emailAddress
+    } else {
+      .username
+    }
+  }
+
+  var submittedIdentifier: SubmittedIdentifier {
+    .init(attribute: activeIdentifierAttribute, value: activeIdentifier)
+  }
+
+  func signUpAccepts(_ attribute: IdentifierAttribute) async -> Bool {
+    let checkpoint = authState.environmentRefreshCheckpoint(for: clerk)
+    let environment = await (try? clerk.ensureEnvironmentRefreshed(after: checkpoint)) ?? clerk.environment
+    return environment?.signUpAccepts(attribute.field) == true
+  }
+}
+
 // MARK: - Actions
 
 extension AuthStartView {
@@ -524,11 +567,12 @@ extension AuthStartView {
   func startAuth() async {
     cancelAutomaticPasskeySignIn()
     dismissKeyboard()
+    let identifier = submittedIdentifier
 
     let shouldRestartPasskeySignIn = switch authState.mode {
-    case .signInOrUp: await signIn(withSignUp: true)
-    case .signIn: await signIn(withSignUp: false)
-    case .signUp: await signUp()
+    case .signInOrUp: await signIn(identifier, withSignUp: true)
+    case .signIn: await signIn(identifier, withSignUp: false)
+    case .signUp: await signUp(identifier)
     }
 
     if shouldRestartPasskeySignIn {
@@ -553,14 +597,14 @@ extension AuthStartView {
     restartAutomaticPasskeySignInIfNeeded()
   }
 
-  private func signIn(withSignUp: Bool) async -> Bool {
+  private func signIn(_ identifier: SubmittedIdentifier, withSignUp: Bool) async -> Bool {
     fieldError = nil
 
     do {
       // Store the identifier type for "last used" badge disambiguation
-      storeIdentifierType()
+      storeIdentifierType(identifier.attribute)
 
-      let signIn = try await clerk.auth.signIn(activeIdentifier)
+      let signIn = try await clerk.auth.signIn(identifier.value)
 
       if Self.startsEnterpriseSSO(signIn) {
         let result = try await signIn.authenticateWithEnterpriseSSO(
@@ -578,8 +622,12 @@ extension AuthStartView {
         return false
       } else if error.isUserCancelledError {
         return true
-      } else if withSignUp, let clerkApiError = error as? ClerkAPIError, ["form_identifier_not_found", "invitation_account_not_exists"].contains(clerkApiError.code) {
-        return await signUp()
+      } else if withSignUp,
+                let clerkApiError = error as? ClerkAPIError,
+                ["form_identifier_not_found", "invitation_account_not_exists"].contains(clerkApiError.code),
+                await signUpAccepts(identifier.attribute)
+      {
+        return await signUp(identifier)
       } else {
         fieldError = error
         return true
@@ -690,11 +738,11 @@ extension AuthStartView {
   }
   #endif
 
-  private func signUp() async -> Bool {
+  private func signUp(_ identifier: SubmittedIdentifier) async -> Bool {
     fieldError = nil
 
     do {
-      let signUp = try await signUpParams()
+      let signUp = try await signUpParams(identifier)
       navigation.setToStepForStatus(signUp: signUp)
       return signUpStatusStaysOnStart(signUp.status)
     } catch {
@@ -703,20 +751,21 @@ extension AuthStartView {
     }
   }
 
-  private func signUpParams() async throws -> SignUp {
-    if phoneNumberInputIsActive {
+  private func signUpParams(_ identifier: SubmittedIdentifier) async throws -> SignUp {
+    switch identifier.attribute {
+    case .phoneNumber:
       try await clerk.auth.signUp(
-        phoneNumber: authState.authStartPhoneNumber,
+        phoneNumber: identifier.value,
         unsafeMetadata: authState.unsafeMetadata
       )
-    } else if authState.trimmedAuthStartIdentifier.looksLikeEmailAddress {
+    case .emailAddress:
       try await clerk.auth.signUp(
-        emailAddress: authState.trimmedAuthStartIdentifier,
+        emailAddress: identifier.value,
         unsafeMetadata: authState.unsafeMetadata
       )
-    } else {
+    case .username:
       try await clerk.auth.signUp(
-        username: authState.trimmedAuthStartIdentifier,
+        username: identifier.value,
         unsafeMetadata: authState.unsafeMetadata
       )
     }
@@ -731,12 +780,13 @@ extension AuthStartView {
     }
   }
 
-  private func storeIdentifierType() {
-    if phoneNumberInputIsActive {
+  private func storeIdentifierType(_ attribute: IdentifierAttribute) {
+    switch attribute {
+    case .phoneNumber:
       authState.storeLastUsedIdentifierType(.phone)
-    } else if authState.trimmedAuthStartIdentifier.looksLikeEmailAddress {
+    case .emailAddress:
       authState.storeLastUsedIdentifierType(.email)
-    } else {
+    case .username:
       authState.storeLastUsedIdentifierType(.username)
     }
   }
