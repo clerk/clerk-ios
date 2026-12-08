@@ -238,6 +238,7 @@ final class ReverificationRequest {
   private var continuations: [CheckedContinuation<Void, Error>] = []
   private var result: Result<Void, Error>?
   private(set) var didComplete = false
+  private var isClosing = false
 
   init(level: SessionVerification.Level, identity: ClerkSignedInIdentity? = nil) {
     self.level = level
@@ -252,8 +253,12 @@ final class ReverificationRequest {
   }
 
   func markComplete(verifiedSessionId: String?) {
-    guard identity == nil || identity?.sessionId == verifiedSessionId else { return }
+    guard !isClosing, identity == nil || identity?.sessionId == verifiedSessionId else { return }
     didComplete = true
+  }
+
+  func beginClosing() {
+    isClosing = true
   }
 
   func finish() {
@@ -310,7 +315,10 @@ struct PresentedReverificationView: View {
       request.markComplete(verifiedSessionId: verifiedSessionId)
     }
     .environment(clerk)
-    .environment(\.presentedSheetDismiss, dismiss)
+    .environment(\.presentedSheetDismiss) {
+      request.beginClosing()
+      dismiss()
+    }
     .presentedAppearance(.shared)
   }
 }

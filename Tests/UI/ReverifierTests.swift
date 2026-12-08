@@ -481,6 +481,28 @@ struct ReverifierTests {
   }
 
   @Test
+  func aVerificationThatCompletesAfterTheUserClosedTheSheetDoesNotCount() async {
+    let request = ReverificationRequest(level: .firstFactor)
+    request.beginClosing()
+    request.markComplete(verifiedSessionId: nil)
+    request.finish()
+
+    await #expect(throws: ReverificationCancelledError.self) {
+      try await request.wait()
+    }
+  }
+
+  @Test
+  func aSheetThatClosesAfterItsVerificationCompletedReturns() async throws {
+    let request = ReverificationRequest(level: .firstFactor)
+    request.markComplete(verifiedSessionId: nil)
+    request.beginClosing()
+    request.finish()
+
+    try await request.wait()
+  }
+
+  @Test
   func aSheetThatClosedBeforeTheCallerWaitedStillReturns() async throws {
     let request = ReverificationRequest(level: .firstFactor)
     request.markComplete(verifiedSessionId: nil)
