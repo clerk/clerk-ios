@@ -18,6 +18,21 @@ test('with phone sign-in only, an unknown number says the account was not found'
   await host.screenshot('phone-sign-in-only-unknown-number');
 });
 
+test('with email sign-in only, an unknown email address says the account was not found', async ({ host, screen }) => {
+  await host.useSettings({
+    config: { 'auth_email.used_for_sign_up': false, 'auth_email.required_for_sign_up': false },
+    environment: { 'user_settings.attributes.email_address.enabled': false },
+  });
+  await host.launch({ authMode: 'signInOrUp' });
+  const email = await host.newEmail();
+  await host.tap(host.app.signIn);
+  await host.fill(screen.getByTestId('clerk.auth.start.identifier'), email);
+  await host.tap(screen.getByTestId('clerk.auth.start.continue'));
+  await expect(screen.getByText(/Couldn.t find your account/)).toBeVisible({ timeout: 20_000 });
+  await expect(screen.getByText(/not a valid parameter/)).toBeHidden();
+  await host.screenshot('email-sign-in-only-unknown-email');
+});
+
 test('with username sign-in only, an unknown username says the account was not found', async ({ host, screen }) => {
   await host.useSettings({
     config: { 'auth_username.used_for_sign_up': false },

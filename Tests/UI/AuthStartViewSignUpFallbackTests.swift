@@ -40,6 +40,13 @@ struct AuthStartViewSignUpFallbackTests {
   }
 
   @Test(arguments: attributes)
+  func signUpAcceptsAnIdentifierEnabledForSignUpButNotSignIn(_ attribute: AuthStartView.IdentifierAttribute) {
+    let environment = environment(attribute, enabled: true, usedForFirstFactor: false)
+
+    #expect(AuthStartView.signUpAccepts(attribute, environment: environment))
+  }
+
+  @Test(arguments: attributes)
   func signUpRejectsASignInOnlyIdentifier(_ attribute: AuthStartView.IdentifierAttribute) {
     let environment = environment(attribute, enabled: false, usedForFirstFactor: true)
 

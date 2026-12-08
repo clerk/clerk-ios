@@ -543,7 +543,7 @@ extension AuthStartView {
     _ attribute: IdentifierAttribute,
     environment: Clerk.Environment?
   ) -> Bool {
-    environment?.firstFactorAttributes(for: .signUp).contains(attribute.key) == true
+    environment?.userSettings.attributes[attribute.key]?.enabled == true
   }
 }
 
