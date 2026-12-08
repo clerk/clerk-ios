@@ -174,6 +174,24 @@ struct ReverificationFlowTests {
   }
 
   @Test
+  func aSentCodeWithAnUnknownStatusFailsTheFlow() async {
+    let flow = ReverificationFlow(level: .firstFactor)
+    await flow.handle(verification(.needsFirstFactor, first: [password, email]))
+
+    #expect(!flow.failIfStatusIsUnknown(verification(.needsFirstFactor, first: [password, email])))
+    guard case .ready = flow.phase else {
+      Issue.record("Expected a known status to keep the flow ready, got \(flow.phase)")
+      return
+    }
+
+    #expect(flow.failIfStatusIsUnknown(verification(.unknown("needs_protect_check"))))
+    guard case .failed = flow.phase else {
+      Issue.record("Expected the flow to fail, got \(flow.phase)")
+      return
+    }
+  }
+
+  @Test
   func startingWithoutASessionFails() async {
     let flow = ReverificationFlow(level: .firstFactor)
 
