@@ -259,7 +259,6 @@ private struct OrganizationAddDomainRow: View {
 }
 
 private struct OrganizationDomainVerificationFlowSheet: View {
-  @Environment(Clerk.self) private var clerk
   @Environment(\.clerkTheme) private var theme
   @Environment(\.dismiss) private var dismiss
 
@@ -283,20 +282,17 @@ private struct OrganizationDomainVerificationFlowSheet: View {
           dismiss()
         }
       }
-      .navigationDestination(for: Destination.self) { destination in
-        Group {
-          switch destination {
-          case let .verifyCode(domain, affiliationEmailAddress):
-            OrganizationDomainVerifyCodeView(
-              domain: domain,
-              emailAddress: affiliationEmailAddress
-            ) {
-              onDomainChanged()
-              dismiss()
-            }
+      .clerkNavigationDestination(for: Destination.self) { destination in
+        switch destination {
+        case let .verifyCode(domain, affiliationEmailAddress):
+          OrganizationDomainVerifyCodeView(
+            domain: domain,
+            emailAddress: affiliationEmailAddress
+          ) {
+            onDomainChanged()
+            dismiss()
           }
         }
-        .environment(clerk)
       }
     }
     .environment(codeLimiter)

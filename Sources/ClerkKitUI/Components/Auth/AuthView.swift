@@ -179,7 +179,7 @@ public struct AuthView: View {
         }
         #endif
         .hostBackToolbar()
-        .navigationDestination(for: Destination.self) {
+        .clerkNavigationDestination(for: Destination.self) {
           $0.view
             #if os(iOS)
             .toolbar {
@@ -187,10 +187,6 @@ public struct AuthView: View {
             }
             #endif
             .authFooter(macOSDismissAction: showDismissButton ? { dismissAuthView() } : nil)
-            .environment(clerk)
-            .environment(navigation)
-            .environment(authState)
-            .environment(codeLimiter)
         }
         .authFooter(macOSDismissAction: showDismissButton ? { dismissAuthView() } : nil)
     }

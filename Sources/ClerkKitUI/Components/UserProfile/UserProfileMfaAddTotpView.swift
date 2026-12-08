@@ -9,7 +9,6 @@ import ClerkKit
 import SwiftUI
 
 struct UserProfileMfaAddTotpView: View {
-  @Environment(Clerk.self) private var clerk
   @Environment(\.clerkTheme) private var theme
   @Environment(\.dismiss) private var dismiss
   @Environment(UserProfileSheetNavigation.self) private var navigation
@@ -117,9 +116,8 @@ struct UserProfileMfaAddTotpView: View {
             .foregroundStyle(theme.colors.foreground)
         }
       }
-      .navigationDestination(for: Destination.self) {
+      .clerkNavigationDestination(for: Destination.self) {
         viewForDestination($0)
-          .environment(clerk)
       }
     }
     #if os(macOS)

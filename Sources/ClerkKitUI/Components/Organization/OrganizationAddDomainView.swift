@@ -96,24 +96,21 @@ struct OrganizationAddDomainView: View {
             .foregroundStyle(theme.colors.foreground)
         }
       }
-      .navigationDestination(for: Destination.self) { destination in
-        Group {
-          switch destination {
-          case let .verifyEmailAddress(domain):
-            OrganizationDomainEmailAddressView(domain: domain) { preparedDomain, affiliationEmailAddress in
-              path.append(.verifyCode(preparedDomain, affiliationEmailAddress: affiliationEmailAddress))
-            }
-          case let .verifyCode(domain, affiliationEmailAddress):
-            OrganizationDomainVerifyCodeView(
-              domain: domain,
-              emailAddress: affiliationEmailAddress
-            ) {
-              onDomainChanged()
-              dismiss()
-            }
+      .clerkNavigationDestination(for: Destination.self) { destination in
+        switch destination {
+        case let .verifyEmailAddress(domain):
+          OrganizationDomainEmailAddressView(domain: domain) { preparedDomain, affiliationEmailAddress in
+            path.append(.verifyCode(preparedDomain, affiliationEmailAddress: affiliationEmailAddress))
+          }
+        case let .verifyCode(domain, affiliationEmailAddress):
+          OrganizationDomainVerifyCodeView(
+            domain: domain,
+            emailAddress: affiliationEmailAddress
+          ) {
+            onDomainChanged()
+            dismiss()
           }
         }
-        .environment(clerk)
       }
     }
     .environment(codeLimiter)

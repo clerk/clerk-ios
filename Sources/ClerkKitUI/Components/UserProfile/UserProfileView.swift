@@ -181,7 +181,7 @@ public struct UserProfileView<Route: Hashable, Destination: View>: View {
           } else if navigationPath == nil {
             NavigationStack(path: $internalPath) {
               profileContent(user: user)
-                .navigationDestination(for: Route.self) { route in
+                .clerkNavigationDestination(for: Route.self) { route in
                   destinationEnvironment(view(for: route))
                     #if os(iOS)
                     .navigationBarTitleDisplayMode(.inline)
@@ -350,7 +350,7 @@ public struct UserProfileView<Route: Hashable, Destination: View>: View {
       #endif
     }
     .hostBackToolbar()
-    .navigationDestination(for: UserProfileBuiltInDestination.self) { destination in
+    .clerkNavigationDestination(for: UserProfileBuiltInDestination.self) { destination in
       destinationEnvironment(view(for: destination))
     }
     #if os(macOS)
@@ -558,7 +558,7 @@ extension UserProfileView {
               }
             }
           }
-          .navigationDestination(for: Route.self) { route in
+          .clerkNavigationDestination(for: Route.self) { route in
             destinationEnvironment(view(for: route))
           }
       }
@@ -584,7 +584,6 @@ extension UserProfileView {
 
   private func destinationEnvironment(_ content: some View) -> some View {
     content
-      .environment(clerk)
       .environment(sheetNavigation)
       .environment(codeLimiter)
       .environment(

@@ -103,23 +103,20 @@ struct UserProfileAddEmailView: View {
             .foregroundStyle(theme.colors.foreground)
         }
       }
-      .navigationDestination(for: Destination.self) { destination in
-        Group {
-          switch destination {
-          case let .verify(email):
-            UserProfileVerifyView(
-              mode: .email(email)
-            ) { _ in
-              dismiss()
-            } customDismiss: {
-              dismiss()
-            }
-          case .add:
-            EmptyView() // should never be hit, .add should never be added to path
-              .task { dismiss() }
+      .clerkNavigationDestination(for: Destination.self) {
+        switch $0 {
+        case let .verify(email):
+          UserProfileVerifyView(
+            mode: .email(email)
+          ) { _ in
+            dismiss()
+          } customDismiss: {
+            dismiss()
           }
+        case .add:
+          EmptyView() // should never be hit, .add should never be added to path
+            .task { dismiss() }
         }
-        .environment(clerk)
       }
     }
     #if os(macOS)

@@ -203,14 +203,11 @@ public struct OrganizationListView: View {
     .navigationBarTitleDisplayMode(.inline)
     #endif
     .preGlassSolidNavBar()
-    .navigationDestination(for: Destination.self) { destination in
-      Group {
-        switch destination {
-        case .createOrganization:
-          createOrganizationContent
-        }
+    .clerkNavigationDestination(for: Destination.self) { destination in
+      switch destination {
+      case .createOrganization:
+        createOrganizationContent
       }
-      .environment(clerk)
     }
     .toolbar {
       #if os(iOS)
