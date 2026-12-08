@@ -11,6 +11,7 @@ struct ClerkTextField: View {
   @Environment(\.clerkTheme) private var theme
   @State private var reservedHeight: CGFloat?
   @State private var revealText = false
+  @State private var secureFieldRefresh = SecureFieldRefresh()
   @FocusState private var focused: Field?
 
   enum Field {
@@ -24,6 +25,7 @@ struct ClerkTextField: View {
   let titleKey: LocalizedStringKey
   @Binding var text: String
   let isSecure: Bool
+  let isNewPassword: Bool
   let fieldState: FieldState
   let isEnabled: Bool
   let accessibilityIdentifier: String
@@ -32,6 +34,7 @@ struct ClerkTextField: View {
     _ titleKey: LocalizedStringKey,
     text: Binding<String>,
     isSecure: Bool = false,
+    isNewPassword: Bool = false,
     fieldState: FieldState = .default,
     isEnabled: Bool = true,
     accessibilityIdentifier: String = ""
@@ -39,6 +42,7 @@ struct ClerkTextField: View {
     self.titleKey = titleKey
     _text = text
     self.isSecure = isSecure
+    self.isNewPassword = isNewPassword
     self.fieldState = fieldState
     self.isEnabled = isEnabled
     self.accessibilityIdentifier = accessibilityIdentifier
@@ -51,6 +55,13 @@ struct ClerkTextField: View {
   var offsetAmount: CGFloat {
     guard let reservedHeight else { return 0 }
     return reservedHeight * 0.333
+  }
+
+  private var secureFieldText: Binding<String> {
+    Binding(
+      get: { secureFieldRefresh.displayedText(text) },
+      set: { text = $0 }
+    )
   }
 
   var body: some View {
@@ -76,11 +87,17 @@ struct ClerkTextField: View {
               }
 
             if isSecure {
-              SecureField("", text: $text)
+              SecureField("", text: secureFieldText)
                 .accessibilityLabel(Text(titleKey, bundle: .module))
                 .accessibilityHidden(revealText)
                 .zIndex(revealText ? 0 : 1)
                 .focused($focused, equals: .secure)
+                .disabled(secureFieldRefresh.isSwapped)
+                .task(id: secureFieldRefresh.isSwapped) {
+                  guard secureFieldRefresh.isSwapped else { return }
+                  try? await Task.sleep(for: .milliseconds(50))
+                  secureFieldRefresh.finishRefresh()
+                }
                 .animation(.default) {
                   $0.opacity(isSecure && !revealText ? 1 : 0)
                 }
@@ -97,6 +114,12 @@ struct ClerkTextField: View {
             if newValue != nil {
               focused = revealText ? .regular : .secure
             }
+            secureFieldRefresh.refreshIfNeeded(isFocused: newValue != nil)
+          }
+          .onChange(of: text) { oldValue, newValue in
+            guard isSecure, isNewPassword else { return }
+            secureFieldRefresh.textChanged(from: oldValue, to: newValue)
+            secureFieldRefresh.refreshIfNeeded(isFocused: focused != nil)
           }
           .onChange(of: revealText) { _, _ in
             if focused == .regular {
@@ -164,6 +187,57 @@ struct ClerkTextField: View {
       isFocused: focused != nil,
       state: fieldState == .error ? .error : .default
     )
+  }
+}
+
+/// iOS draws a strong password that AutoFill inserts into a new-password field
+/// with a stale dark color, so the dots turn black on a dark input. A saved
+/// password that AutoFill inserts draws correctly. Setting the field's text
+/// again clears it. Rebuilding the field would also clear it, but iOS takes the
+/// field leaving the screen as the form being sent and offers to save the
+/// password early. So the field briefly shows a value with the same number of
+/// dots, and then the real text again. The field is disabled meanwhile, because
+/// SwiftUI writes a focused field's text back through its binding.
+struct SecureFieldRefresh {
+  private(set) var isSwapped = false
+  private var isPending = false
+
+  mutating func textChanged(from oldValue: String, to newValue: String) {
+    if Self.insertedCount(from: oldValue, to: newValue) > 1 {
+      isPending = true
+    }
+  }
+
+  mutating func refreshIfNeeded(isFocused: Bool) {
+    guard isPending, !isFocused else { return }
+    isPending = false
+    isSwapped = true
+  }
+
+  mutating func finishRefresh() {
+    isSwapped = false
+  }
+
+  func displayedText(_ text: String) -> String {
+    guard isSwapped, let last = text.last else { return text }
+    let replacement = last == "a" ? "b" : String(repeating: "a", count: last.utf16.count)
+    return text.dropLast() + replacement
+  }
+
+  private static func insertedCount(from oldValue: String, to newValue: String) -> Int {
+    let old = Array(oldValue)
+    let new = Array(newValue)
+    var prefix = 0
+    while prefix < old.count, prefix < new.count, old[prefix] == new[prefix] {
+      prefix += 1
+    }
+    var suffix = 0
+    while suffix < old.count - prefix, suffix < new.count - prefix,
+          old[old.count - 1 - suffix] == new[new.count - 1 - suffix]
+    {
+      suffix += 1
+    }
+    return new.count - prefix - suffix
   }
 }
 

@@ -66,6 +66,7 @@ struct SignInSetNewPasswordView: View {
             "New password",
             text: $authState.signInNewPassword,
             isSecure: true,
+            isNewPassword: true,
             fieldState: fieldError != nil ? .error : .default
           )
           .textContentType(ClerkE2EEnvironment.isEnabled ? nil : .newPassword)
@@ -88,6 +89,7 @@ struct SignInSetNewPasswordView: View {
               "Confirm password",
               text: $authState.signInConfirmNewPassword,
               isSecure: true,
+              isNewPassword: true,
               fieldState: fieldError != nil ? .error : .default
             )
             .textContentType(ClerkE2EEnvironment.isEnabled ? nil : .newPassword)

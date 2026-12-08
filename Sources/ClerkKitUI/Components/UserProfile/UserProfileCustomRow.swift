@@ -8,11 +8,31 @@
 import SwiftUI
 
 /// A custom row displayed alongside Clerk's built-in rows in ``UserProfileView``.
+///
+/// A row either opens a page for its route or runs an action when it's tapped.
 public struct UserProfileCustomRow<Route: Hashable> {
-  let route: Route
+  enum Target {
+    case route(Route)
+    case action(@MainActor () async -> Void)
+  }
+
+  let target: Target
   let title: LocalizedStringKey
   let icon: UserProfileRowIcon
   let placement: UserProfileCustomRowPlacement
+
+  var route: Route? {
+    if case .route(let route) = target {
+      route
+    } else {
+      nil
+    }
+  }
+
+  func actionRow<NewRoute: Hashable>(for _: NewRoute.Type = NewRoute.self) -> UserProfileCustomRow<NewRoute>? {
+    guard case .action(let action) = target else { return nil }
+    return UserProfileCustomRow<NewRoute>(title: title, icon: icon, placement: placement, action: action)
+  }
 
   /// Creates a custom row for ``UserProfileView``.
   ///
@@ -30,7 +50,7 @@ public struct UserProfileCustomRow<Route: Hashable> {
     icon: UserProfileRowIcon,
     placement: UserProfileCustomRowPlacement = .sectionEnd(.profile)
   ) {
-    self.route = route
+    target = .route(route)
     self.title = title
     self.icon = icon
     self.placement = placement
@@ -57,6 +77,62 @@ public struct UserProfileCustomRow<Route: Hashable> {
       title: LocalizedStringKey(title),
       icon: icon,
       placement: placement
+    )
+  }
+
+  /// Creates a custom row for ``UserProfileView`` that runs an action instead of opening a page,
+  /// such as opening a link in the browser.
+  ///
+  /// The row works like Clerk's Sign out row: it shows progress while `action` runs, and
+  /// it's never selected when the profile shows its list beside the selected page.
+  ///
+  /// Rows that share the same placement are displayed in the order they appear in the
+  /// array passed to ``UserProfileView/userProfileRows(_:)``. When every row is an action
+  /// row, name the route type, such as `UserProfileCustomRow<Never>`.
+  ///
+  /// - Parameters:
+  ///   - title: The row title.
+  ///   - icon: The icon displayed for the row.
+  ///   - placement: The insertion point relative to Clerk's built-in rows.
+  ///   - action: The action to run when the row is tapped.
+  public init(
+    title: LocalizedStringKey,
+    icon: UserProfileRowIcon,
+    placement: UserProfileCustomRowPlacement = .sectionEnd(.profile),
+    action: @escaping @MainActor () async -> Void
+  ) {
+    target = .action(action)
+    self.title = title
+    self.icon = icon
+    self.placement = placement
+  }
+
+  /// Creates a custom row for ``UserProfileView`` that runs an action instead of opening a page,
+  /// using a plain string title.
+  ///
+  /// The row works like Clerk's Sign out row: it shows progress while `action` runs, and
+  /// it's never selected when the profile shows its list beside the selected page.
+  ///
+  /// Rows that share the same placement are displayed in the order they appear in the
+  /// array passed to ``UserProfileView/userProfileRows(_:)``. When every row is an action
+  /// row, name the route type, such as `UserProfileCustomRow<Never>`.
+  ///
+  /// - Parameters:
+  ///   - title: The row title.
+  ///   - icon: The icon displayed for the row.
+  ///   - placement: The insertion point relative to Clerk's built-in rows.
+  ///   - action: The action to run when the row is tapped.
+  public init(
+    title: String,
+    icon: UserProfileRowIcon,
+    placement: UserProfileCustomRowPlacement = .sectionEnd(.profile),
+    action: @escaping @MainActor () async -> Void
+  ) {
+    self.init(
+      title: LocalizedStringKey(title),
+      icon: icon,
+      placement: placement,
+      action: action
     )
   }
 }

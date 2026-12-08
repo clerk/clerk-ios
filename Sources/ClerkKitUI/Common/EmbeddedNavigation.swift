@@ -58,6 +58,33 @@ extension EnvironmentValues {
   @Entry public var clerkHostDismissAction: ClerkHostDismissAction?
 }
 
+/// Lets a host that renders its own content in `UserProfileView`'s custom
+/// pages (e.g. Clerk's Expo SDK) learn which custom routes are open: the
+/// selected custom row's route, then the routes pushed on top of it. The view
+/// reports the routes, bottom first, whenever they change, for the stack it
+/// manages itself. Routes pushed above a page the view didn't push aren't
+/// reported. `UserButton` reports no routes when its profile sheet closes.
+@_spi(FrameworkIntegration)
+@MainActor
+public struct ClerkUserProfileOpenRoutesObserver {
+  private let handler: ([AnyHashable]) -> Void
+
+  public init(_ handler: @escaping ([AnyHashable]) -> Void) {
+    self.handler = handler
+  }
+
+  func callAsFunction(_ routes: [AnyHashable]) {
+    handler(routes)
+  }
+}
+
+@_spi(FrameworkIntegration)
+extension EnvironmentValues {
+  /// The host's observer for the custom routes `UserProfileView` has open.
+  /// `nil` (the default) leaves the view unchanged.
+  @Entry public var clerkUserProfileOpenRoutesObserver: ClerkUserProfileOpenRoutesObserver?
+}
+
 private struct HostBackToolbarModifier: ViewModifier {
   @Environment(\.clerkHostBackAction) private var hostBackAction
 

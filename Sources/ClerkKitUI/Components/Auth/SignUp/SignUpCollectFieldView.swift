@@ -83,6 +83,7 @@ struct SignUpCollectFieldView: View {
         "Choose your password",
         text: $authState.signUpPassword,
         isSecure: true,
+        isNewPassword: true,
         accessibilityIdentifier: ClerkAccessibilityIdentifiers.Auth.SignUp.password
       )
       .textContentType(ClerkE2EEnvironment.isEnabled ? nil : .newPassword)
