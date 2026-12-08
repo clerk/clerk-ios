@@ -57,6 +57,16 @@ struct UserProfilePushedPagesTests {
   }
 
   @Test
+  func pagesBelowAnUnknownPageStayReportable() {
+    var pages = UserProfilePushedPages(["billing"])
+    pages.pathCountChanged(to: 2)
+    pages.push("invoices")
+    pages.pathCountChanged(to: 3)
+
+    #expect(pages.pagesBelowFirstUnknownPage == ["billing"])
+  }
+
+  @Test
   func enteringTheSplitMovesThePagesAboveTheSelectionToTheRightColumn() {
     let detail = UserProfileLayoutTransition.splitDetailPages(
       fromStack: ["billing", "invoices", "invoice"],

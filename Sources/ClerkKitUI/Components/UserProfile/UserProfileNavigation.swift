@@ -37,18 +37,30 @@ final class UserProfileSheetNavigation {
 @Observable
 public final class UserProfileNavigator<Route: Hashable> {
   private let pushRow: @MainActor (Route) -> Void
+  private let popAction: @MainActor () -> Void
   private let popToRootAction: @MainActor () -> Void
 
   init(
     push: @escaping @MainActor (Route) -> Void,
+    pop: @escaping @MainActor () -> Void,
     popToRoot: @escaping @MainActor () -> Void
   ) {
     pushRow = push
+    popAction = pop
     popToRootAction = popToRoot
   }
 
   public func push(_ route: Route) {
     pushRow(route)
+  }
+
+  /// Removes the top page from the stack `UserProfileView` is showing it in,
+  /// for a host that can't hold each page's `dismiss` action (e.g. Clerk's
+  /// Expo SDK). It does nothing when no page is pushed, such as on the page
+  /// selected beside the list.
+  @_spi(FrameworkIntegration)
+  public func pop() {
+    popAction()
   }
 
   /// Pops any pushed custom destinations and returns to the root screen of
@@ -71,6 +83,10 @@ struct UserProfilePushedPages<Page: Hashable> {
 
   var knownPages: [Page]? {
     firstUnknownPageIndex == nil ? pages : nil
+  }
+
+  var pagesBelowFirstUnknownPage: [Page] {
+    Array(pages.prefix(firstUnknownPageIndex ?? pages.count))
   }
 
   mutating func push(_ page: Page) {
