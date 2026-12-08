@@ -46,7 +46,8 @@ extension Clerk {
   /// ```
   ///
   /// - Throws: ``ReverificationCancelledError`` when the user closes the sheet, an error when
-  ///   reverification is needed and no one is signed in, or the error `operation` throws.
+  ///   reverification is needed and no one is signed in, an error when `operation` asks for a
+  ///   custom requirement whose level or age Clerk doesn't support, or the error `operation` throws.
   @discardableResult
   public func reverify<T>(_ operation: @MainActor () async throws -> T) async throws -> T {
     try await Reverifier(clerk: self)(operation)
@@ -109,11 +110,19 @@ struct Reverifier {
     } catch {
       guard let required = ReverificationRequiredError(error) else { throw error }
       try ensureIdentity(is: identity)
-      try await present(required.reverification?.requirement?.level ?? .secondFactor)
+      try await present(Self.level(for: required))
       try Task.checkCancellation()
       try ensureIdentity(is: identity)
       return try await operation()
     }
+  }
+
+  private static func level(for required: ReverificationRequiredError) throws -> SessionVerification.Level {
+    guard let reverification = required.reverification else { return .secondFactor }
+    guard let requirement = reverification.requirement else {
+      throw ReverificationUnsupportedRequirementError()
+    }
+    return requirement.level
   }
 
   private func ensureIdentity(is identity: ClerkSignedInIdentity?) throws {
@@ -149,11 +158,12 @@ final class ReverificationPresenter {
     identity: ClerkSignedInIdentity? = nil
   ) async throws {
     let requestedIdentity = identity
-    var identity = requestedIdentity ?? clerk.signedInIdentity(adoptingStoredDeviceToken: false)
+    let startingIdentity = clerk.signedInIdentity(adoptingStoredDeviceToken: false)
+    var identity = requestedIdentity ?? startingIdentity
     while true {
       while let active, active.level != level || active.identity != identity {
         try? await active.wait()
-        identity = requestedIdentity ?? clerk.signedInIdentity(adoptingStoredDeviceToken: false)
+        identity = try requestedIdentity ?? Self.identityAfterWaiting(startingAs: startingIdentity, clerk: clerk)
       }
       try Task.checkCancellation()
 
@@ -162,7 +172,7 @@ final class ReverificationPresenter {
         try await active.wait()
         return
       } catch is CancellationError where !Task.isCancelled {
-        identity = requestedIdentity ?? clerk.signedInIdentity(adoptingStoredDeviceToken: false)
+        identity = try requestedIdentity ?? Self.identityAfterWaiting(startingAs: startingIdentity, clerk: clerk)
         continue
       }
     }
@@ -187,6 +197,17 @@ final class ReverificationPresenter {
     }
 
     try await request.wait()
+  }
+
+  private static func identityAfterWaiting(
+    startingAs startingIdentity: ClerkSignedInIdentity,
+    clerk: Clerk
+  ) throws -> ClerkSignedInIdentity {
+    let identity = clerk.signedInIdentity(adoptingStoredDeviceToken: false)
+    guard identity.sessionId == startingIdentity.sessionId else {
+      throw ReverificationCancelledError()
+    }
+    return identity
   }
 
   private func didDismiss(_ request: ReverificationRequest) {

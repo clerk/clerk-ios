@@ -76,6 +76,22 @@ struct ReverifierTests {
   }
 
   @Test
+  func anOperationAskingForAnUnsupportedRequirementThrowsWithoutTheSheet() async {
+    var attempts = 0
+    var presentedLevels: [SessionVerification.Level] = []
+    let reverify = Reverifier(isSatisfied: { _ in false }) { presentedLevels.append($0) }
+
+    await #expect(throws: ReverificationUnsupportedRequirementError.self) {
+      try await reverify {
+        attempts += 1
+        throw ReverificationRequiredError(reverification: .custom(level: .multiFactor, afterMinutes: 0))
+      }
+    }
+    #expect(attempts == 1)
+    #expect(presentedLevels.isEmpty)
+  }
+
+  @Test
   func cancellingTheSheetDoesNotRetry() async {
     var attempts = 0
     let reverify = Reverifier(isSatisfied: { _ in false }) { _ in
@@ -274,6 +290,32 @@ struct ReverifierTests {
     #expect(display.shown.last?.request.level == .multiFactor)
     display.complete(1)
     try await second.value
+  }
+
+  @Test
+  func aCallWaitingForAnotherLevelCancelsWithoutASheetWhenTheSessionChanges() async throws {
+    let display = RecordingSheetDisplay()
+    let presenter = ReverificationPresenter(display: display)
+    let clerk = Clerk.mock
+
+    let first = Task { try await presenter.present(level: .firstFactor, clerk: clerk) }
+    try await waitUntil { display.shown.count == 1 }
+    let second = Task { try await presenter.present(level: .multiFactor, clerk: clerk) }
+    for _ in 0 ..< 10 {
+      await Task.yield()
+    }
+    var client = Client.mock
+    client.lastActiveSessionId = Session.mock2.id
+    clerk.setClientFromIdentityController(client)
+    display.shown[0].onDismiss()
+
+    await #expect(throws: ReverificationCancelledError.self) {
+      try await first.value
+    }
+    await #expect(throws: ReverificationCancelledError.self) {
+      try await second.value
+    }
+    #expect(display.shown.count == 1)
   }
 
   @Test
