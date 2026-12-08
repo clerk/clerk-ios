@@ -33,7 +33,8 @@ extension Clerk {
   /// An error asks for reverification when ``ReverificationRequiredError/init(_:)`` recognizes
   /// it: a ``ReverificationRequiredError`` your code throws, the error your backend returns
   /// through Clerk's backend SDKs, or Clerk's `session_reverification_required` API error. The
-  /// sheet is presented over whatever your app shows, including other sheets.
+  /// sheet is presented over whatever your app shows, including other sheets. When the error
+  /// names no requirement, or one Clerk can't read, the sheet asks for a second factor.
   ///
   /// ```swift
   /// do {
@@ -46,8 +47,9 @@ extension Clerk {
   /// ```
   ///
   /// - Throws: ``ReverificationCancelledError`` when the user closes the sheet, an error when
-  ///   reverification is needed and no one is signed in, an error when `operation` asks for a
-  ///   custom requirement whose level or age Clerk doesn't support, or the error `operation` throws.
+  ///   reverification is needed and no one is signed in, an error when `operation` throws a
+  ///   ``ReverificationRequiredError`` with a custom requirement whose level or age Clerk doesn't
+  ///   support, or the error `operation` throws.
   @discardableResult
   public func reverify<T>(_ operation: @MainActor () async throws -> T) async throws -> T {
     try await Reverifier(clerk: self)(operation)

@@ -205,7 +205,7 @@ struct ReverifierTests {
   }
 
   @Test
-  func aCallerCancelledWhileTheSheetIsUpDoesNotRunTheOperationAgain() async {
+  func aCallerCancelledDuringPresentationDoesNotRunTheOperationAgain() async {
     var attempts = 0
     let reverify = Reverifier(isSatisfied: { _ in false }) { _ in
       withUnsafeCurrentTask { $0?.cancel() }
@@ -230,8 +230,8 @@ struct ReverifierTests {
   func everyCallerAtTheSameLevelSharesOneSheet() async throws {
     let display = RecordingSheetDisplay()
     let presenter = ReverificationPresenter(display: display)
-    async let first: Void = presenter.present(level: .secondFactor, clerk: .mock)
-    async let second: Void = presenter.present(level: .secondFactor, clerk: .mock)
+    let first = Task { try await presenter.present(level: .secondFactor, clerk: .mock) }
+    let second = Task { try await presenter.present(level: .secondFactor, clerk: .mock) }
     try await waitUntil { !display.shown.isEmpty }
     for _ in 0 ..< 10 {
       await Task.yield()
@@ -241,8 +241,8 @@ struct ReverifierTests {
 
     display.complete(0)
 
-    try await first
-    try await second
+    try await first.value
+    try await second.value
   }
 
   @Test
