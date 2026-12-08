@@ -5,7 +5,7 @@ repo_root="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 cd "$repo_root"
 
 ui_sources="Sources/ClerkKitUI"
-clerk_sheet_file="$ui_sources/Extensions/View+ClerkSheet.swift"
+clerk_ui_context_file="$ui_sources/Extensions/ClerkUIContext.swift"
 
 failure_count=0
 
@@ -31,16 +31,16 @@ scan_ui_sources_for() {
 
 environment_object_pattern='@Environment\(([A-Za-z0-9_]+\.)*[A-Za-z0-9_]+(<[^>]*>)?\.self\)'
 environment_type_capture='@Environment\((([A-Za-z0-9_]+\.)*[A-Za-z0-9_]+)(<[^>]*>)?\.self\)'
-carried_types="$(grep -vE '^[[:space:]]*//' "$clerk_sheet_file" | grep -oE "$environment_object_pattern" | sed -E "s/$environment_type_capture/\1/" | sort -u)"
+carried_types="$(grep -vE '^[[:space:]]*//' "$clerk_ui_context_file" | grep -oE "$environment_object_pattern" | sed -E "s/$environment_type_capture/\1/" | sort -u)"
 
 while IFS=: read -r file line match; do
-  if [ -z "$file" ] || [ "$file" = "$clerk_sheet_file" ]; then
+  if [ -z "$file" ] || [ "$file" = "$clerk_ui_context_file" ]; then
     continue
   fi
 
   type_name="$(printf '%s' "$match" | sed -E "s/.*$environment_type_capture.*/\1/")"
   if ! printf '%s\n' "$carried_types" | grep -qxF "$type_name"; then
-    report_error "$file" "$line" "$type_name is read from the environment but ClerkUIContext in $clerk_sheet_file does not carry it, so sheets on Designed for iPad and Mac Catalyst won't receive it."
+    report_error "$file" "$line" "$type_name is read from the environment but ClerkUIContext in $clerk_ui_context_file does not carry it, so sheets on Designed for iPad and Mac Catalyst and navigation destinations may not receive it."
   fi
 done < <(scan_ui_sources_for "$environment_object_pattern")
 

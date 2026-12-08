@@ -116,7 +116,7 @@ struct UserProfileMfaAddTotpView: View {
             .foregroundStyle(theme.colors.foreground)
         }
       }
-      .navigationDestination(for: Destination.self) {
+      .clerkNavigationDestination(for: Destination.self) {
         viewForDestination($0)
       }
     }

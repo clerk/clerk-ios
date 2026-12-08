@@ -44,6 +44,15 @@ custom_rules:
       - identifier
     message: "Present with clerkSheet instead so the presented content keeps the Clerk UI context on Designed for iPad and Mac Catalyst."
     severity: error
+  clerk_navigation_destination:
+    name: "Use clerkNavigationDestination"
+    included: "Sources/ClerkKitUI/.*\\.swift"
+    excluded: "Sources/ClerkKitUI/Extensions/View\\+ClerkNavigationDestination\\.swift"
+    regex: "\\.navigationDestination\\("
+    match_kinds:
+      - identifier
+    message: "Push with clerkNavigationDestination instead so the destination keeps the Clerk UI context."
+    severity: error
   keychain_read_try_optional:
     name: "Keychain read error is not absence"
     included: "Sources/.*\\.swift"

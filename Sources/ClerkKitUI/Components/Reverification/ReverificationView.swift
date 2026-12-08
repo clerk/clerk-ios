@@ -35,7 +35,7 @@ struct ReverificationView: View {
           dismissToolbarItem
         }
         #endif
-        .navigationDestination(for: ReverificationFlow.Destination.self) { destination in
+        .clerkNavigationDestination(for: ReverificationFlow.Destination.self) { destination in
           ReverificationDestinationView(destination: destination)
             #if os(iOS)
             .toolbar {
