@@ -96,7 +96,7 @@ struct OrganizationAddDomainView: View {
             .foregroundStyle(theme.colors.foreground)
         }
       }
-      .navigationDestination(for: Destination.self) { destination in
+      .clerkNavigationDestination(for: Destination.self) { destination in
         switch destination {
         case let .verifyEmailAddress(domain):
           OrganizationDomainEmailAddressView(domain: domain) { preparedDomain, affiliationEmailAddress in

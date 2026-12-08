@@ -169,7 +169,7 @@ public struct OrganizationProfileView<Route: Hashable, Destination: View>: View 
           if navigationPath == nil {
             NavigationStack(path: $internalPath) {
               profileContent(organization: organization)
-                .navigationDestination(for: Route.self) { route in
+                .clerkNavigationDestination(for: Route.self) { route in
                   view(for: route)
                     .environment(
                       OrganizationProfileNavigator(
@@ -268,7 +268,7 @@ public struct OrganizationProfileView<Route: Hashable, Destination: View>: View 
       }
       #endif
     }
-    .navigationDestination(for: OrganizationProfileBuiltInDestination.self) { destination in
+    .clerkNavigationDestination(for: OrganizationProfileBuiltInDestination.self) { destination in
       view(for: destination)
         .environment(
           OrganizationProfileNavigator(

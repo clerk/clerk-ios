@@ -40,7 +40,7 @@ struct OrganizationCreateFlowView: View {
         completeFlow()
       }
     }
-    .navigationDestination(isPresented: $inviteMembersIsPresented) {
+    .clerkNavigationDestination(isPresented: $inviteMembersIsPresented) {
       OrganizationInviteMembersView(exitAction: .skip) { _ in
         completeFlow()
       }
