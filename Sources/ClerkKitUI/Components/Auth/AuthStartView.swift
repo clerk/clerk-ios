@@ -512,6 +512,41 @@ extension AuthStartView {
   }
 }
 
+// MARK: - Identifier Attribute
+
+extension AuthStartView {
+  enum IdentifierAttribute {
+    case emailAddress
+    case phoneNumber
+    case username
+
+    var key: String {
+      switch self {
+      case .emailAddress: "email_address"
+      case .phoneNumber: "phone_number"
+      case .username: "username"
+      }
+    }
+  }
+
+  var activeIdentifierAttribute: IdentifierAttribute {
+    if phoneNumberInputIsActive {
+      .phoneNumber
+    } else if authState.trimmedAuthStartIdentifier.looksLikeEmailAddress {
+      .emailAddress
+    } else {
+      .username
+    }
+  }
+
+  static func signUpAccepts(
+    _ attribute: IdentifierAttribute,
+    environment: Clerk.Environment?
+  ) -> Bool {
+    environment?.firstFactorAttributes(for: .signUp).contains(attribute.key) == true
+  }
+}
+
 // MARK: - Actions
 
 extension AuthStartView {
@@ -578,7 +613,11 @@ extension AuthStartView {
         return false
       } else if error.isUserCancelledError {
         return true
-      } else if withSignUp, let clerkApiError = error as? ClerkAPIError, ["form_identifier_not_found", "invitation_account_not_exists"].contains(clerkApiError.code) {
+      } else if withSignUp,
+                let clerkApiError = error as? ClerkAPIError,
+                ["form_identifier_not_found", "invitation_account_not_exists"].contains(clerkApiError.code),
+                Self.signUpAccepts(activeIdentifierAttribute, environment: clerk.environment)
+      {
         return await signUp()
       } else {
         fieldError = error
@@ -704,17 +743,18 @@ extension AuthStartView {
   }
 
   private func signUpParams() async throws -> SignUp {
-    if phoneNumberInputIsActive {
+    switch activeIdentifierAttribute {
+    case .phoneNumber:
       try await clerk.auth.signUp(
         phoneNumber: authState.authStartPhoneNumber,
         unsafeMetadata: authState.unsafeMetadata
       )
-    } else if authState.trimmedAuthStartIdentifier.looksLikeEmailAddress {
+    case .emailAddress:
       try await clerk.auth.signUp(
         emailAddress: authState.trimmedAuthStartIdentifier,
         unsafeMetadata: authState.unsafeMetadata
       )
-    } else {
+    case .username:
       try await clerk.auth.signUp(
         username: authState.trimmedAuthStartIdentifier,
         unsafeMetadata: authState.unsafeMetadata
@@ -732,11 +772,12 @@ extension AuthStartView {
   }
 
   private func storeIdentifierType() {
-    if phoneNumberInputIsActive {
+    switch activeIdentifierAttribute {
+    case .phoneNumber:
       authState.storeLastUsedIdentifierType(.phone)
-    } else if authState.trimmedAuthStartIdentifier.looksLikeEmailAddress {
+    case .emailAddress:
       authState.storeLastUsedIdentifierType(.email)
-    } else {
+    case .username:
       authState.storeLastUsedIdentifierType(.username)
     }
   }
