@@ -34,7 +34,7 @@ Preconditions:
 | A new password the reset rejects, which shows its error on the new-password screen | `ReverificationFlow.swift`, `rejectNewPassword(_:)`, called from `ReverificationCodeView.swift` | The reset code flow of the row above, which no spec reaches, and a new password Clerk rejects, such as one in a data breach. |
 | No factor the screens can verify, which shows `Get help` | `ReverificationFlow.swift`, `handle(_:)` | A user whose only first factor is enterprise SSO. |
 | No session, or a start that fails | `ReverificationFlow.swift`, `start(session:hasLocalBiometricCredential:)` | No session: a sign-out between the `clerk.reverify` call and the sheet's first appearance, a race no spec can time. `clerk.reverify` throws without a sheet when no one is signed in, and a session change closes an open sheet. A failed start: a network failure. |
-| A verification status the SDK doesn't know, which shows the error sheet | `ReverificationFlow.swift`, `handle(_:)`, and `ReverificationCodeView.swift`, `prepare()`, both through `ensureStatusIsKnown()` | A status Clerk's backend doesn't send today. Only a local patch that decodes an unknown status reaches it. |
+| A verification status the SDK doesn't know, which shows the error sheet | `ReverificationFlow.swift`, `failIfStatusIsUnknown(_:)`, called from `handle(_:)` and from `ReverificationCodeView.swift`, `prepare()` | A status Clerk's backend doesn't send today. Only a local patch that decodes an unknown status reaches it. |
 
 ## Gotchas
 

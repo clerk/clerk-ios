@@ -89,13 +89,18 @@ final class ReverificationFlow {
     }
   }
 
-  func handle(_ verification: SessionVerification) async {
+  func failIfStatusIsUnknown(_ verification: SessionVerification) -> Bool {
     do {
       try verification.ensureStatusIsKnown()
+      return false
     } catch {
       phase = .failed(error)
-      return
+      return true
     }
+  }
+
+  func handle(_ verification: SessionVerification) async {
+    guard !failIfStatusIsUnknown(verification) else { return }
     switch verification.status {
     case .needsFirstFactor:
       self.verification = verification

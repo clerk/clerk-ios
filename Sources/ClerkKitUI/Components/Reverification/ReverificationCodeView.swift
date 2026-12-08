@@ -140,7 +140,7 @@ extension ReverificationCodeView {
       default:
         return
       }
-      try verification.ensureStatusIsKnown()
+      guard !flow.failIfStatusIsUnknown(verification) else { return }
       deliveredTo = codeLimiterIdentifier
     } catch {
       guard !error.isCancellationError else { return }
