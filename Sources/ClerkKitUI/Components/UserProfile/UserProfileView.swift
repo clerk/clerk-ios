@@ -84,6 +84,9 @@ import SwiftUI
 ///   .userProfileRows([
 ///     .init(route: .billing, title: "Billing", icon: .asset(name: "icon-card"), placement: .after(.security)),
 ///     .init(route: .preferences, title: "Preferences", icon: .system(name: "gear"), placement: .before(.signOut)),
+///     .init(title: "Help", icon: .system(name: "questionmark.circle"), placement: .before(.signOut)) {
+///       openURL(helpURL)
+///     },
 ///   ])
 ///   .userProfileDestination { (route: ProfileRoute) in
 ///     switch route {
@@ -101,16 +104,28 @@ public struct UserProfileView<Route: Hashable, Destination: View>: View {
   @Environment(Clerk.self) private var clerk
   @Environment(\.clerkTheme) private var theme
   @Environment(\.dismiss) private var dismiss
+  @Environment(\.clerkHostDismissAction) private var hostDismissAction
+  @Environment(\.clerkUserProfileOpenRoutesObserver) private var openRoutesObserver
+  #if os(iOS)
+  @Environment(\.horizontalSizeClass) private var horizontalSizeClass
+  #endif
 
   private let isDismissible: Bool
   private let navigationPath: Binding<NavigationPath>?
   private let customRows: [UserProfileCustomRow<Route>]
   private let customDestination: (@MainActor (Route) -> Destination)?
   private let oauthConfig: UserProfileOAuthConfiguration
+  private let layout: UserProfileLayout
 
   @State private var updateProfileIsPresented = false
   @State private var initialPathCount = 0
   @State private var internalPath = NavigationPath()
+  @State private var internalPages = UserProfilePushedPages<UserProfileSelection<Route>>()
+  @State private var selection: UserProfileSelection<Route>?
+  @State private var detailPath = NavigationPath()
+  @State private var detailPages = UserProfilePushedPages<UserProfileSelection<Route>>()
+  @State private var pathsAreInSplitLayout = false
+  @State private var availableWidth: CGFloat?
   @State private var sheetNavigation = UserProfileSheetNavigation()
   @State private var codeLimiter = CodeLimiter()
   @State private var error: Error?
@@ -120,13 +135,15 @@ public struct UserProfileView<Route: Hashable, Destination: View>: View {
     navigationPath: Binding<NavigationPath>?,
     customRows: [UserProfileCustomRow<Route>],
     customDestination: (@MainActor (Route) -> Destination)?,
-    oauthConfig: UserProfileOAuthConfiguration
+    oauthConfig: UserProfileOAuthConfiguration,
+    layout: UserProfileLayout
   ) {
     self.isDismissible = isDismissible
     self.navigationPath = navigationPath
     self.customRows = customRows
     self.customDestination = customDestination
     self.oauthConfig = oauthConfig
+    self.layout = layout
   }
 
   /// Creates a new user profile view.
@@ -150,7 +167,8 @@ public struct UserProfileView<Route: Hashable, Destination: View>: View {
       navigationPath: navigationPath,
       customRows: [],
       customDestination: nil,
-      oauthConfig: .init()
+      oauthConfig: .init(),
+      layout: .automatic
     )
   }
 
@@ -158,25 +176,16 @@ public struct UserProfileView<Route: Hashable, Destination: View>: View {
     ZStack {
       if let user = clerk.user {
         Group {
-          if navigationPath == nil {
+          if navigationPath == nil, usesSplitLayout {
+            splitLayout(user: user)
+          } else if navigationPath == nil {
             NavigationStack(path: $internalPath) {
               profileContent(user: user)
                 .navigationDestination(for: Route.self) { route in
-                  view(for: route)
-                    .environment(sheetNavigation)
-                    .environment(codeLimiter)
-                    .environment(
-                      UserProfileNavigator(
-                        push: navigateToCustom,
-                        popToRoot: { dismissAction(.popToRoot) }
-                      )
-                    )
-                    .environment(
-                      UserProfileBuiltInRouter(
-                        push: navigateToBuiltIn,
-                        dismissAction: dismissAction
-                      )
-                    )
+                  destinationEnvironment(view(for: route))
+                    #if os(iOS)
+                    .navigationBarTitleDisplayMode(.inline)
+                    #endif
                 }
             }
             #if os(macOS)
@@ -195,6 +204,7 @@ public struct UserProfileView<Route: Hashable, Destination: View>: View {
         .background(theme.colors.background)
         .onFirstAppear {
           initialPathCount = navigationPath?.wrappedValue.count ?? 0
+          pathsAreInSplitLayout = usesSplitLayout
         }
         .clerkErrorPresenting($error)
         .clerkSheet(isPresented: $sheetNavigation.accountSwitcherIsPresented) {
@@ -205,9 +215,10 @@ public struct UserProfileView<Route: Hashable, Destination: View>: View {
         }
         .clerkSheet(isPresented: $sheetNavigation.authViewIsPresented) {
           // The add-account sheet is modal over the host, so it dismisses itself
-          // rather than showing the host's back button.
+          // rather than using the host's back button or dismiss action.
           AuthView()
             .environment(\.clerkHostBackAction, nil)
+            .environment(\.clerkHostDismissAction, nil)
         }
         .task(id: user) {
           await getSessionsOnAllDevices()
@@ -244,37 +255,43 @@ public struct UserProfileView<Route: Hashable, Destination: View>: View {
         dismissAction(.exitUserProfile)
       }
     }
-  }
-
-  private func navigateToBuiltIn(_ destination: UserProfileBuiltInDestination) {
-    if let navigationPath {
-      navigationPath.wrappedValue.append(destination)
-    } else {
-      internalPath.append(destination)
+    .onGeometryChange(for: CGFloat.self) { proxy in
+      proxy.size.width
+    } action: { width in
+      availableWidth = width
     }
-  }
-
-  private func navigateToCustom(_ route: Route) {
-    if let navigationPath {
-      navigationPath.wrappedValue.append(route)
-    } else {
-      internalPath.append(route)
+    .onChange(of: clerk.user?.id) { _, _ in
+      clearDetailPath()
     }
-  }
-
-  private func dismissAction(_ action: UserProfileDismissAction) {
-    let extraRemoval = action == .exitUserProfile ? 1 : 0
-
-    if let navigationPath {
-      let currentCount = navigationPath.wrappedValue.count
-      let entriesToRemove = min(max(currentCount - initialPathCount + extraRemoval, 0), currentCount)
-      navigationPath.wrappedValue.removeLast(entriesToRemove)
-    } else {
-      internalPath = NavigationPath()
-      if action == .exitUserProfile, isDismissible {
-        dismiss()
+    .onChange(of: usesSplitLayout && offeredSelection != selection) { _, selectionWasWithdrawn in
+      if selectionWasWithdrawn {
+        selection = nil
+        clearDetailPath()
       }
     }
+    .onChange(of: usesSplitLayout) { _, isSplit in
+      moveNavigation(toSplit: isSplit)
+    }
+    .onChange(of: internalPath.count) { _, count in
+      internalPages.pathCountChanged(to: count)
+      if count == 0, !usesSplitLayout {
+        selection = nil
+      }
+    }
+    .onChange(of: detailPath.count) { _, count in
+      detailPages.pathCountChanged(to: count)
+    }
+    .onChange(of: openCustomRoutes, initial: true) { _, routes in
+      openRoutesObserver?(routes.map(AnyHashable.init))
+    }
+  }
+
+  private var profileListRows: [UserProfileListRow<Route>] {
+    renderedRows(builtInRows: [.manageAccount, .security], in: .profile)
+  }
+
+  private var accountListRows: [UserProfileListRow<Route>] {
+    renderedRows(builtInRows: accountBuiltInRows, in: .account)
   }
 
   private var accountBuiltInRows: [UserProfileRow] {
@@ -305,13 +322,13 @@ public struct UserProfileView<Route: Hashable, Destination: View>: View {
         .accessibilityIdentifier(ClerkAccessibilityIdentifiers.UserProfile.currentUser(userID: user.id))
 
         VStack(spacing: 48) {
-          section(rows: renderedRows(builtInRows: [.manageAccount, .security], in: .profile))
-          section(rows: renderedRows(builtInRows: accountBuiltInRows, in: .account))
+          section(rows: profileListRows)
+          section(rows: accountListRows)
         }
       }
     }
     .background(theme.colors.muted)
-    .securedByClerkFooter(macOSDismissAction: isDismissible ? { dismiss() } : nil)
+    .securedByClerkFooter(macOSDismissAction: isDismissible ? { dismissProfile() } : nil)
     .animation(.default, value: user)
     #if os(iOS)
     .navigationBarTitleDisplayMode(.inline)
@@ -325,35 +342,264 @@ public struct UserProfileView<Route: Hashable, Destination: View>: View {
       }
 
       #if os(iOS)
-      if isDismissible {
+      if isDismissible, !usesSplitLayout {
         DismissToolbarItem {
-          dismiss()
+          dismissProfile()
         }
       }
       #endif
     }
     .hostBackToolbar()
     .navigationDestination(for: UserProfileBuiltInDestination.self) { destination in
-      view(for: destination)
-        .environment(sheetNavigation)
-        .environment(codeLimiter)
-        .environment(
-          UserProfileNavigator(
-            push: navigateToCustom,
-            popToRoot: { dismissAction(.popToRoot) }
-          )
-        )
-        .environment(
-          UserProfileBuiltInRouter(
-            push: navigateToBuiltIn,
-            dismissAction: dismissAction
-          )
-        )
-        .environment(\.clerkUserProfileOAuthConfig, oauthConfig)
+      destinationEnvironment(view(for: destination))
     }
     #if os(macOS)
     .frame(minWidth: 460, maxWidth: 620, alignment: .leading)
     #endif
+  }
+}
+
+// MARK: - Navigation
+
+extension UserProfileView {
+  private var usesSplitLayout: Bool {
+    #if os(iOS)
+    layout == .automatic
+      && navigationPath == nil
+      && horizontalSizeClass == .regular
+      && (availableWidth ?? .infinity) >= Self.minimumSplitWidth
+    #else
+    false
+    #endif
+  }
+
+  // With a regular size class, a narrow split view doesn't collapse into a
+  // stack: iOS 26 hides the list below about 620 points, and iOS 27 keeps it
+  // beside the page at any width. At 700 points, the page beside the 260-point
+  // list is still about as wide as an iPhone.
+  private static var minimumSplitWidth: CGFloat {
+    700
+  }
+
+  private var offeredSelection: UserProfileSelection<Route>? {
+    if case .custom(let route) = selection, !offersRow(for: route) {
+      return nil
+    }
+    return selection
+  }
+
+  private func offersRow(for route: Route) -> Bool {
+    (profileListRows + accountListRows).contains { $0.customRoute == route }
+  }
+
+  private var openCustomRoutes: [Route] {
+    guard navigationPath == nil else { return [] }
+    let pages = pathsAreInSplitLayout
+      ? [displayedSelection] + detailPages.pagesBelowFirstUnknownPage
+      : internalPages.pagesBelowFirstUnknownPage
+    return pages.compactMap { page in
+      if case .custom(let route) = page { route } else { nil }
+    }
+  }
+
+  private var displayedSelection: UserProfileSelection<Route> {
+    offeredSelection ?? .builtIn(.manageAccount)
+  }
+
+  private func isSelected(_ candidate: UserProfileSelection<Route>) -> Bool {
+    usesSplitLayout && displayedSelection == candidate
+  }
+
+  private func navigateToBuiltIn(_ destination: UserProfileBuiltInDestination) {
+    if let navigationPath {
+      navigationPath.wrappedValue.append(destination)
+    } else if usesSplitLayout {
+      select(.builtIn(destination))
+    } else {
+      selection = .builtIn(destination)
+      internalPath.append(destination)
+      internalPages.push(.builtIn(destination))
+    }
+  }
+
+  private func openCustomRow(_ route: Route) {
+    if navigationPath == nil, usesSplitLayout {
+      select(.custom(route))
+    } else {
+      if navigationPath == nil {
+        selection = .custom(route)
+      }
+      navigateToCustom(route)
+    }
+  }
+
+  private func navigateToCustom(_ route: Route) {
+    if let navigationPath {
+      navigationPath.wrappedValue.append(route)
+    } else if usesSplitLayout {
+      detailPath.append(route)
+      detailPages.push(.custom(route))
+    } else {
+      if internalPath.isEmpty, offersRow(for: route) {
+        selection = .custom(route)
+      }
+      internalPath.append(route)
+      internalPages.push(.custom(route))
+    }
+  }
+
+  private func popTopPage() {
+    if let navigationPath {
+      if navigationPath.wrappedValue.count > initialPathCount {
+        navigationPath.wrappedValue.removeLast()
+      }
+    } else if usesSplitLayout {
+      if !detailPath.isEmpty {
+        detailPath.removeLast()
+        detailPages.pathCountChanged(to: detailPath.count)
+      }
+    } else if !internalPath.isEmpty {
+      internalPath.removeLast()
+      internalPages.pathCountChanged(to: internalPath.count)
+      if internalPath.isEmpty {
+        selection = nil
+      }
+    }
+  }
+
+  private func select(_ newSelection: UserProfileSelection<Route>) {
+    selection = newSelection
+    clearDetailPath()
+  }
+
+  private func clearDetailPath() {
+    detailPath = NavigationPath()
+    detailPages = UserProfilePushedPages()
+  }
+
+  private func moveNavigation(toSplit isSplit: Bool) {
+    guard navigationPath == nil else { return }
+    pathsAreInSplitLayout = isSplit
+
+    if isSplit {
+      let pages = UserProfileLayoutTransition.splitDetailPages(
+        fromStack: internalPages.knownPages,
+        selection: offeredSelection
+      )
+      internalPath = NavigationPath()
+      internalPages = UserProfilePushedPages()
+      detailPath = Self.navigationPath(for: pages)
+      detailPages = UserProfilePushedPages(pages)
+    } else {
+      let pages = UserProfileLayoutTransition.stackPages(
+        fromSplitDetail: detailPages.knownPages,
+        selection: offeredSelection
+      )
+      clearDetailPath()
+      internalPath = Self.navigationPath(for: pages)
+      internalPages = UserProfilePushedPages(pages)
+    }
+  }
+
+  private static func navigationPath(for pages: [UserProfileSelection<Route>]) -> NavigationPath {
+    var path = NavigationPath()
+    for page in pages {
+      switch page {
+      case .builtIn(let destination):
+        path.append(destination)
+      case .custom(let route):
+        path.append(route)
+      }
+    }
+    return path
+  }
+
+  private func dismissProfile() {
+    hostDismissAction?()
+    dismiss()
+  }
+
+  private func dismissAction(_ action: UserProfileDismissAction) {
+    let extraRemoval = action == .exitUserProfile ? 1 : 0
+
+    if let navigationPath {
+      let currentCount = navigationPath.wrappedValue.count
+      let entriesToRemove = min(max(currentCount - initialPathCount + extraRemoval, 0), currentCount)
+      navigationPath.wrappedValue.removeLast(entriesToRemove)
+    } else if action == .popToRoot, usesSplitLayout {
+      clearDetailPath()
+    } else {
+      internalPath = NavigationPath()
+      internalPages = UserProfilePushedPages()
+      clearDetailPath()
+      selection = nil
+      if action == .exitUserProfile, isDismissible {
+        dismissProfile()
+      }
+    }
+  }
+
+  private func splitLayout(user: User) -> some View {
+    NavigationSplitView(columnVisibility: .constant(.all)) {
+      // Removing the toolbar item after setting the column width drops the width.
+      profileContent(user: user)
+        .toolbar(removing: .sidebarToggle)
+        .navigationSplitViewColumnWidth(min: 260, ideal: 320, max: 400)
+    } detail: {
+      NavigationStack(path: $detailPath) {
+        destinationEnvironment(selectedDetail)
+          #if os(iOS)
+          .navigationBarTitleDisplayMode(.inline)
+          #endif
+          .toolbar {
+            if isDismissible {
+              DismissToolbarItem {
+                dismissProfile()
+              }
+            }
+          }
+          .navigationDestination(for: Route.self) { route in
+            destinationEnvironment(view(for: route))
+          }
+      }
+      .id(UserProfileDetailIdentity(userID: user.id, selection: displayedSelection))
+      .mask {
+        Rectangle()
+          .ignoresSafeArea(edges: [.top, .bottom, .trailing])
+      }
+    }
+    .navigationSplitViewStyle(.balanced)
+  }
+
+  @ViewBuilder
+  private var selectedDetail: some View {
+    switch displayedSelection {
+    case .builtIn(let destination):
+      view(for: destination)
+        .environment(\.securedByClerkFooterIsHidden, true)
+    case .custom(let route):
+      view(for: route)
+    }
+  }
+
+  private func destinationEnvironment(_ content: some View) -> some View {
+    content
+      .environment(sheetNavigation)
+      .environment(codeLimiter)
+      .environment(
+        UserProfileNavigator(
+          push: navigateToCustom,
+          pop: popTopPage,
+          popToRoot: { dismissAction(.popToRoot) }
+        )
+      )
+      .environment(
+        UserProfileBuiltInRouter(
+          push: navigateToBuiltIn,
+          dismissAction: dismissAction
+        )
+      )
+      .environment(\.clerkUserProfileOAuthConfig, oauthConfig)
   }
 }
 
@@ -369,7 +615,8 @@ extension UserProfileView {
       navigationPath: navigationPath,
       customRows: rows,
       customDestination: customDestination,
-      oauthConfig: oauthConfig
+      oauthConfig: oauthConfig,
+      layout: layout
     )
   }
 
@@ -382,7 +629,26 @@ extension UserProfileView {
       navigationPath: navigationPath,
       customRows: customRows,
       customDestination: customDestination,
-      oauthConfig: .init(configs)
+      oauthConfig: .init(configs),
+      layout: layout
+    )
+  }
+
+  /// Sets how the view arranges its root list and the page it opens.
+  ///
+  /// Defaults to ``UserProfileLayout/automatic``, which shows the list beside the
+  /// selected page on wide screens. Pass ``UserProfileLayout/stack`` to always push
+  /// pages over the list.
+  public func userProfileLayout(
+    _ layout: UserProfileLayout
+  ) -> UserProfileView<Route, Destination> {
+    UserProfileView<Route, Destination>(
+      isDismissible: isDismissible,
+      navigationPath: navigationPath,
+      customRows: customRows,
+      customDestination: customDestination,
+      oauthConfig: oauthConfig,
+      layout: layout
     )
   }
 }
@@ -393,6 +659,10 @@ extension UserProfileView where Destination == EmptyView {
   /// This modifier is used when `UserProfileView` manages its own `NavigationStack`
   /// (i.e., no `navigationPath` is provided). When you provide a `navigationPath`,
   /// register your own `.navigationDestination(for:)` on the parent stack instead.
+  ///
+  /// When the view shows its list beside the selected page, a custom row's
+  /// destination is the first page of that column, and
+  /// ``UserProfileNavigator/popToRoot()`` returns to it.
   public func userProfileDestination<NewDestination: View>(
     @ViewBuilder _ destination: @escaping @MainActor (Route) -> NewDestination
   ) -> UserProfileView<Route, NewDestination> {
@@ -401,7 +671,8 @@ extension UserProfileView where Destination == EmptyView {
       navigationPath: navigationPath,
       customRows: customRows,
       customDestination: destination,
-      oauthConfig: oauthConfig
+      oauthConfig: oauthConfig,
+      layout: layout
     )
   }
 }
@@ -416,7 +687,8 @@ extension UserProfileView where Route == Never, Destination == EmptyView {
       navigationPath: navigationPath,
       customRows: rows,
       customDestination: nil,
-      oauthConfig: oauthConfig
+      oauthConfig: oauthConfig,
+      layout: layout
     )
   }
 
@@ -425,6 +697,10 @@ extension UserProfileView where Route == Never, Destination == EmptyView {
   /// This modifier is used when `UserProfileView` manages its own `NavigationStack`
   /// (i.e., no `navigationPath` is provided). When you provide a `navigationPath`,
   /// register your own `.navigationDestination(for:)` on the parent stack instead.
+  ///
+  /// When the view shows its list beside the selected page, a custom row's
+  /// destination is the first page of that column, and
+  /// ``UserProfileNavigator/popToRoot()`` returns to it.
   public func userProfileDestination<NewRoute: Hashable, NewDestination: View>(
     for _: NewRoute.Type = NewRoute.self,
     @ViewBuilder _ destination: @escaping @MainActor (NewRoute) -> NewDestination
@@ -432,9 +708,10 @@ extension UserProfileView where Route == Never, Destination == EmptyView {
     UserProfileView<NewRoute, NewDestination>(
       isDismissible: isDismissible,
       navigationPath: navigationPath,
-      customRows: [],
+      customRows: customRows.compactMap { $0.actionRow(for: NewRoute.self) },
       customDestination: destination,
-      oauthConfig: oauthConfig
+      oauthConfig: oauthConfig,
+      layout: layout
     )
   }
 }
@@ -460,14 +737,26 @@ extension UserProfileView {
     case .builtIn(let builtInRow):
       builtInRowView(builtInRow)
     case .custom(let customRow, _):
-      row(icon: customRow.icon, text: customRow.title, bundle: nil) {
-        navigateToCustom(customRow.route)
+      switch customRow.target {
+      case .route(let route):
+        row(
+          icon: customRow.icon,
+          text: customRow.title,
+          bundle: nil,
+          isSelected: isSelected(.custom(route))
+        ) {
+          openCustomRow(route)
+        }
+      case .action(let action):
+        row(icon: customRow.icon, text: customRow.title, bundle: nil) {
+          await action()
+        }
       }
     }
   }
 
   fileprivate func builtInRowView(_ rowType: UserProfileRow) -> some View {
-    row(icon: rowType.icon, text: rowType.title) {
+    row(icon: rowType.icon, text: rowType.title, isSelected: isSelected(rowType)) {
       switch rowType {
       case .manageAccount:
         navigateToBuiltIn(.manageAccount)
@@ -485,19 +774,32 @@ extension UserProfileView {
     .accessibilityIdentifier(rowType.accessibilityIdentifier)
   }
 
+  fileprivate func isSelected(_ rowType: UserProfileRow) -> Bool {
+    switch rowType {
+    case .manageAccount:
+      isSelected(.builtIn(.manageAccount))
+    case .security:
+      isSelected(.builtIn(.security))
+    case .switchAccount, .addAccount, .signOut:
+      false
+    }
+  }
+
   fileprivate func row(
     icon: String,
     text: LocalizedStringKey,
     bundle: Bundle? = .module,
+    isSelected: Bool = false,
     action: @escaping () async -> Void
   ) -> some View {
-    row(icon: .asset(name: icon), text: text, bundle: bundle, action: action)
+    row(icon: .asset(name: icon), text: text, bundle: bundle, isSelected: isSelected, action: action)
   }
 
   fileprivate func row(
     icon: UserProfileRowIcon,
     text: LocalizedStringKey,
     bundle: Bundle? = .module,
+    isSelected: Bool = false,
     action: @escaping () async -> Void
   ) -> some View {
     AsyncButton {
@@ -506,6 +808,7 @@ extension UserProfileView {
       UserProfileRowView(icon: icon, text: text, bundle: bundle)
         .overlayProgressView(isActive: isRunning)
     }
+    .userProfileSelectedRow(isSelected)
     .overlay(alignment: .bottom) {
       SeparatorLine()
     }
@@ -560,13 +863,10 @@ extension UserProfileView {
       result[anchor, default: []].append(customRow)
     }
 
-    var routeOccurrences = [AnyHashable: Int]()
+    var occurrences = UserProfileCustomRowOccurrences<Route>()
 
     func nextCustomRow(_ customRow: UserProfileCustomRow<Route>) -> UserProfileListRow<Route> {
-      let key = AnyHashable(customRow.route)
-      let occurrence = routeOccurrences[key, default: 0]
-      routeOccurrences[key] = occurrence + 1
-      return .custom(customRow, occurrence: occurrence)
+      .custom(customRow, occurrence: occurrences.next(for: customRow))
     }
 
     var rows: [UserProfileListRow<Route>] = sectionStartRows.map(nextCustomRow)
@@ -615,19 +915,77 @@ private enum UserProfileListRow<Route: Hashable>: Identifiable {
   case builtIn(UserProfileRow)
   case custom(UserProfileCustomRow<Route>, occurrence: Int)
 
+  var customRoute: Route? {
+    if case .custom(let row, _) = self {
+      row.route
+    } else {
+      nil
+    }
+  }
+
   var id: UserProfileListRowID<Route> {
     switch self {
     case .builtIn(let row):
       .builtIn(row)
     case .custom(let row, let occurrence):
-      .custom(route: row.route, occurrence: occurrence)
+      if let route = row.route {
+        .custom(route: route, occurrence: occurrence)
+      } else {
+        .customAction(slot: UserProfileActionRowSlot(row.placement), occurrence: occurrence)
+      }
     }
   }
+}
+
+private enum UserProfileSelection<Route: Hashable>: Hashable {
+  case builtIn(UserProfileBuiltInDestination)
+  case custom(Route)
+}
+
+private struct UserProfileDetailIdentity<Route: Hashable>: Hashable {
+  let userID: String
+  let selection: UserProfileSelection<Route>
 }
 
 private enum UserProfileListRowID<Route: Hashable>: Hashable {
   case builtIn(UserProfileRow)
   case custom(route: Route, occurrence: Int)
+  case customAction(slot: UserProfileActionRowSlot, occurrence: Int)
+}
+
+enum UserProfileActionRowSlot: Hashable {
+  case sectionStart
+  case sectionEnd
+  case before(UserProfileRow)
+  case after(UserProfileRow)
+
+  init(_ placement: UserProfileCustomRowPlacement) {
+    switch placement {
+    case .sectionStart:
+      self = .sectionStart
+    case .sectionEnd:
+      self = .sectionEnd
+    case .before(let row):
+      self = .before(row)
+    case .after(let row):
+      self = .after(row)
+    }
+  }
+}
+
+struct UserProfileCustomRowOccurrences<Route: Hashable> {
+  private var routes: [Route: Int] = [:]
+  private var actions: [UserProfileActionRowSlot: Int] = [:]
+
+  mutating func next(for row: UserProfileCustomRow<Route>) -> Int {
+    if let route = row.route {
+      defer { routes[route, default: 0] += 1 }
+      return routes[route, default: 0]
+    }
+    let slot = UserProfileActionRowSlot(row.placement)
+    defer { actions[slot, default: 0] += 1 }
+    return actions[slot, default: 0]
+  }
 }
 
 #Preview("Dismissible") {
@@ -670,6 +1028,11 @@ private enum UserProfileListRowID<Route: Hashable>: Hashable {
         icon: .asset(name: "icon-switch"),
         placement: .before(.signOut)
       ),
+      UserProfileCustomRow(
+        title: "Help",
+        icon: .system(name: "questionmark.circle"),
+        placement: .before(.signOut)
+      ) {},
     ])
     .userProfileDestination { route in
       switch route {

@@ -54,6 +54,7 @@ import SwiftUI
 public struct UserButton<Route: Hashable, SignedOutContent: View, Destination: View>: View {
   @Environment(Clerk.self) private var clerk
   @Environment(\.clerkTheme) private var theme
+  @Environment(\.clerkUserProfileOpenRoutesObserver) private var openRoutesObserver
 
   @State private var presentedSheet: PresentedSheet?
   private let presentationContext: UserButtonPresentationContext
@@ -161,7 +162,8 @@ public struct UserButton<Route: Hashable, SignedOutContent: View, Destination: V
           navigationPath: nil,
           customRows: customRows,
           customDestination: customDestination,
-          oauthConfig: userProfileOAuthConfig
+          oauthConfig: userProfileOAuthConfig,
+          layout: .automatic
         )
         #if os(iOS)
         .presentationDragIndicator(.visible)
@@ -174,6 +176,11 @@ public struct UserButton<Route: Hashable, SignedOutContent: View, Destination: V
       case .signOut:
         UserButtonSignOutView()
           .contentSizingDetent()
+      }
+    }
+    .onChange(of: presentedSheet) { oldSheet, newSheet in
+      if oldSheet == .userProfile, newSheet != .userProfile {
+        openRoutesObserver?([])
       }
     }
     .onChange(of: clerk.user) { _, newValue in
@@ -304,7 +311,7 @@ extension UserButton where Route == Never, Destination == EmptyView {
   ) -> UserButton<NewRoute, SignedOutContent, NewDestination> {
     UserButton<NewRoute, SignedOutContent, NewDestination>(
       presentationContext: presentationContext,
-      customRows: [],
+      customRows: customRows.compactMap { $0.actionRow(for: NewRoute.self) },
       customDestination: destination,
       userProfileOAuthConfig: userProfileOAuthConfig,
       signedOutContent: signedOutContent
