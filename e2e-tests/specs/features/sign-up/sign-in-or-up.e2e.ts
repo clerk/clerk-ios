@@ -40,7 +40,7 @@ test('with username sign-in only, an unknown username says the account was not f
   });
   await host.launch({ authMode: 'signInOrUp' });
   await host.tap(host.app.signIn);
-  await host.fill(screen.getByTestId('clerk.auth.start.identifier'), `nobody${host.runId.slice(-4)}`);
+  await host.fill(screen.getByTestId('clerk.auth.start.identifier'), 'nobody');
   await host.tap(screen.getByTestId('clerk.auth.start.continue'));
   await expect(screen.getByText(/Couldn.t find your account/)).toBeVisible({ timeout: 20_000 });
   await expect(screen.getByText(/not a valid parameter/)).toBeHidden();
