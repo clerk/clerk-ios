@@ -257,6 +257,9 @@ extension SignInFactorCodeView {
       return
     }
 
+    let send = codeLimiter.beginCodeSend()
+    var deliveredTo: String?
+    defer { codeLimiter.endCodeSend(send, deliveredTo: deliveredTo) }
     do {
       switch factor.strategy {
       case .emailCode:
@@ -280,12 +283,12 @@ extension SignInFactorCodeView {
         signIn = try await signIn.sendResetPasswordPhoneCode(phoneNumberId: factor.phoneNumberId)
 
       default:
-        codeLimiter.recordCodeSent(for: codeLimiterIdentifier)
+        deliveredTo = codeLimiterIdentifier
         return
       }
 
       try signIn.ensureStatusIsKnown()
-      codeLimiter.recordCodeSent(for: codeLimiterIdentifier)
+      deliveredTo = codeLimiterIdentifier
     } catch {
       guard !error.isCancellationError else { return }
 
