@@ -50,11 +50,14 @@ struct UserProfileChangePasswordView: View {
         updatePasswordView
       } else {
         currentPasswordView
-          .navigationDestination(for: Destination.self) {
-            switch $0 {
-            case .updatePassword:
-              updatePasswordView
+          .navigationDestination(for: Destination.self) { destination in
+            Group {
+              switch destination {
+              case .updatePassword:
+                updatePasswordView
+              }
             }
+            .environment(clerk)
           }
       }
     }

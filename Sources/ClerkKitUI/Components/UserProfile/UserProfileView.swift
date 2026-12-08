@@ -584,6 +584,7 @@ extension UserProfileView {
 
   private func destinationEnvironment(_ content: some View) -> some View {
     content
+      .environment(clerk)
       .environment(sheetNavigation)
       .environment(codeLimiter)
       .environment(

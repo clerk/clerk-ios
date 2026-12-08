@@ -106,20 +106,23 @@ struct UserProfileAddPhoneView: View {
             .foregroundStyle(theme.colors.foreground)
         }
       }
-      .navigationDestination(for: Destination.self) {
-        switch $0 {
-        case let .verify(phoneNumber):
-          UserProfileVerifyView(
-            mode: .phone(phoneNumber)
-          ) { _ in
-            dismiss()
-          } customDismiss: {
-            dismiss()
+      .navigationDestination(for: Destination.self) { destination in
+        Group {
+          switch destination {
+          case let .verify(phoneNumber):
+            UserProfileVerifyView(
+              mode: .phone(phoneNumber)
+            ) { _ in
+              dismiss()
+            } customDismiss: {
+              dismiss()
+            }
+          case .add:
+            EmptyView() // should never be hit, .add should never be added to path
+              .task { dismiss() }
           }
-        case .add:
-          EmptyView() // should never be hit, .add should never be added to path
-            .task { dismiss() }
         }
+        .environment(clerk)
       }
     }
     #if os(macOS)

@@ -171,6 +171,7 @@ public struct OrganizationProfileView<Route: Hashable, Destination: View>: View 
               profileContent(organization: organization)
                 .navigationDestination(for: Route.self) { route in
                   view(for: route)
+                    .environment(clerk)
                     .environment(
                       OrganizationProfileNavigator(
                         push: navigateToCustom,
@@ -270,6 +271,7 @@ public struct OrganizationProfileView<Route: Hashable, Destination: View>: View 
     }
     .navigationDestination(for: OrganizationProfileBuiltInDestination.self) { destination in
       view(for: destination)
+        .environment(clerk)
         .environment(
           OrganizationProfileNavigator(
             push: navigateToCustom,

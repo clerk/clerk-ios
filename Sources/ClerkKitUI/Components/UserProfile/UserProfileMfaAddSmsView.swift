@@ -122,6 +122,7 @@ struct UserProfileMfaAddSmsView: View {
       }
       .navigationDestination(for: Destination.self) {
         $0.view
+          .environment(clerk)
       }
     }
     #if os(macOS)

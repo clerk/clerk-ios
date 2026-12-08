@@ -187,6 +187,7 @@ public struct AuthView: View {
             }
             #endif
             .authFooter(macOSDismissAction: showDismissButton ? { dismissAuthView() } : nil)
+            .environment(clerk)
             .environment(navigation)
             .environment(authState)
             .environment(codeLimiter)

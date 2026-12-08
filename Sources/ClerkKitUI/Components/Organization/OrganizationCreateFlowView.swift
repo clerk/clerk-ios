@@ -8,6 +8,7 @@ import ClerkKit
 import SwiftUI
 
 struct OrganizationCreateFlowView: View {
+  @Environment(Clerk.self) private var clerk
   @Environment(\.dismiss) private var dismiss
 
   private let creationDefaults: OrganizationCreationDefaults?
@@ -45,6 +46,7 @@ struct OrganizationCreateFlowView: View {
         completeFlow()
       }
       .navigationBarBackButtonHidden(true)
+      .environment(clerk)
     }
   }
 
