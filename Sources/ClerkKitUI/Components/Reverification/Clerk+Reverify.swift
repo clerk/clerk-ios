@@ -106,7 +106,7 @@ struct Reverifier {
   }
 
   func callAsFunction(_ reverification: ReverificationConfig) async throws {
-    let identity = startingIdentity()
+    let identity = currentIdentity()
     guard !isSatisfied(reverification) else { return }
     guard let requirement = reverification.requirement else {
       throw ReverificationUnsupportedRequirementError()

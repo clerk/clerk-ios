@@ -47,6 +47,59 @@ struct CodeLimiterTests {
     #expect(!limiter.isFirstRequest(for: "email"))
   }
 
+  @Test
+  func aSendThatOverlapsNoOtherMarksItsIdentifier() {
+    let limiter = CodeLimiter(startTicking: { _ in {} })
+
+    let send = limiter.beginCodeSend()
+    limiter.endCodeSend(send, deliveredTo: "email_a")
+
+    #expect(limiter.lastCodeSentIdentifier == "email_a")
+    #expect(!limiter.isFirstRequest(for: "email_a"))
+  }
+
+  @Test(arguments: [false, true])
+  func overlappingSendsMarkNeitherIdentifierButStartBothCooldowns(laterSendEndsFirst: Bool) {
+    let limiter = CodeLimiter(startTicking: { _ in {} })
+
+    let first = limiter.beginCodeSend()
+    let second = limiter.beginCodeSend()
+    if laterSendEndsFirst {
+      limiter.endCodeSend(second, deliveredTo: "email_b")
+      limiter.endCodeSend(first, deliveredTo: "email_a")
+    } else {
+      limiter.endCodeSend(first, deliveredTo: "email_a")
+      limiter.endCodeSend(second, deliveredTo: "email_b")
+    }
+
+    #expect(limiter.lastCodeSentIdentifier == nil)
+    #expect(!limiter.isFirstRequest(for: "email_a"))
+    #expect(!limiter.isFirstRequest(for: "email_b"))
+  }
+
+  @Test
+  func aSendThatOutlivesAnotherVerificationDoesNotMarkItsIdentifier() {
+    let limiter = CodeLimiter(startTicking: { _ in {} })
+
+    let send = limiter.beginCodeSend()
+    limiter.forgetLastCodeSent()
+    limiter.endCodeSend(send, deliveredTo: "email_a")
+
+    #expect(limiter.lastCodeSentIdentifier == nil)
+  }
+
+  @Test
+  func aFailedSendDoesNotMakeTheNextOneOverlap() {
+    let limiter = CodeLimiter(startTicking: { _ in {} })
+
+    limiter.endCodeSend(limiter.beginCodeSend(), deliveredTo: nil)
+    let send = limiter.beginCodeSend()
+    limiter.endCodeSend(send, deliveredTo: "phone_a")
+
+    #expect(limiter.isFirstRequest(for: "email_a"))
+    #expect(limiter.lastCodeSentIdentifier == "phone_a")
+  }
+
   private func publishesUpdate(when change: () -> Void, _ read: () -> Int) -> Bool {
     let didChange = OSAllocatedUnfairLock(initialState: false)
     _ = withObservationTracking(read) {

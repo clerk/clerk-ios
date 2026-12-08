@@ -138,6 +138,30 @@ struct ReverifierTests {
   }
 
   @Test
+  func aRequirementIsCheckedAgainstTheStoredIdentity() async throws {
+    let identity = ClerkSignedInIdentity(clientId: "client_a", sessionId: "sess_a")
+    var events: [String] = []
+    let reverify = Reverifier(
+      isSatisfied: { _ in
+        events.append("satisfied")
+        return true
+      },
+      startingIdentity: {
+        events.append("starting")
+        return identity
+      },
+      currentIdentity: {
+        events.append("current")
+        return identity
+      }
+    ) { _ in events.append("present") }
+
+    try await reverify(.strict)
+
+    #expect(events == ["current", "satisfied"])
+  }
+
+  @Test
   func theStoredIdentityIsCheckedOnlyAfterTheFirstAttemptFails() async throws {
     let identity = ClerkSignedInIdentity(clientId: "client_a", sessionId: "sess_a")
     var events: [String] = []
