@@ -52,9 +52,53 @@ public final class UserProfileNavigator<Route: Hashable> {
   }
 
   /// Pops any pushed custom destinations and returns to the root screen of
-  /// `UserProfileView`.
+  /// `UserProfileView`. When the view shows its list beside the selected
+  /// page, it returns to the selected page instead.
   public func popToRoot() {
     popToRootAction()
+  }
+}
+
+/// `NavigationPath` can't be read back, so `UserProfileView` records each page
+/// it pushes to rebuild them when the layout changes.
+struct UserProfilePushedPages<Page: Hashable> {
+  private var pages: [Page]
+  private var firstUnknownPageIndex: Int?
+
+  init(_ pages: [Page] = []) {
+    self.pages = pages
+  }
+
+  var knownPages: [Page]? {
+    firstUnknownPageIndex == nil ? pages : nil
+  }
+
+  mutating func push(_ page: Page) {
+    guard firstUnknownPageIndex == nil else { return }
+    pages.append(page)
+  }
+
+  mutating func pathCountChanged(to count: Int) {
+    if let firstUnknownPageIndex {
+      guard count <= firstUnknownPageIndex else { return }
+      self.firstUnknownPageIndex = nil
+    } else if count > pages.count {
+      firstUnknownPageIndex = pages.count
+      return
+    }
+    pages = Array(pages.prefix(count))
+  }
+}
+
+enum UserProfileLayoutTransition {
+  static func splitDetailPages<Page: Hashable>(fromStack stackPages: [Page]?, selection: Page?) -> [Page] {
+    guard let stackPages, let selection, stackPages.first == selection else { return [] }
+    return Array(stackPages.dropFirst())
+  }
+
+  static func stackPages<Page: Hashable>(fromSplitDetail detailPages: [Page]?, selection: Page?) -> [Page] {
+    guard let selection else { return [] }
+    return [selection] + (detailPages ?? [])
   }
 }
 
