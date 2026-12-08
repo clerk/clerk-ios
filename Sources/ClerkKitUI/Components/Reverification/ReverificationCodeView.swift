@@ -125,20 +125,22 @@ extension ReverificationCodeView {
     var deliveredTo: String?
     defer { codeLimiter.endCodeSend(send, deliveredTo: deliveredTo) }
     do {
+      let verification: SessionVerification
       switch (factor.strategy, stage) {
       case (.emailCode, _):
-        try await session.sendEmailCode(emailAddressId: factor.emailAddressId ?? "")
+        verification = try await session.sendEmailCode(emailAddressId: factor.emailAddressId ?? "")
       case (.phoneCode, .firstFactor):
-        try await session.sendPhoneCode(phoneNumberId: factor.phoneNumberId ?? "")
+        verification = try await session.sendPhoneCode(phoneNumberId: factor.phoneNumberId ?? "")
       case (.phoneCode, .secondFactor):
-        try await session.sendMfaPhoneCode(phoneNumberId: factor.phoneNumberId ?? "")
+        verification = try await session.sendMfaPhoneCode(phoneNumberId: factor.phoneNumberId ?? "")
       case (.resetPasswordEmailCode, _):
-        try await session.sendResetPasswordEmailCode(emailAddressId: factor.emailAddressId ?? "")
+        verification = try await session.sendResetPasswordEmailCode(emailAddressId: factor.emailAddressId ?? "")
       case (.resetPasswordPhoneCode, _):
-        try await session.sendResetPasswordPhoneCode(phoneNumberId: factor.phoneNumberId ?? "")
+        verification = try await session.sendResetPasswordPhoneCode(phoneNumberId: factor.phoneNumberId ?? "")
       default:
         return
       }
+      try verification.ensureStatusIsKnown()
       deliveredTo = codeLimiterIdentifier
     } catch {
       guard !error.isCancellationError else { return }
