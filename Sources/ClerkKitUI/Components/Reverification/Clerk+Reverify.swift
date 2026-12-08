@@ -17,17 +17,17 @@ extension Clerk {
   ///
   /// Other calls can share the sheet, so cancelling the calling task doesn't close a sheet that's
   /// up. The call waits for that sheet to close, then throws ``ReverificationCancelledError`` if
-  /// the user closed the sheet this call asked for without verifying, or `CancellationError`
-  /// otherwise.
+  /// the user closed the sheet this call asked for without verifying or the session changed, or
+  /// `CancellationError` otherwise.
   ///
   /// ```swift
   /// try await clerk.reverify(.strict)
   /// try await deleteAccount()
   /// ```
   ///
-  /// - Throws: ``ReverificationCancelledError`` when the user closes the sheet, or an error when
-  ///   no one is signed in or `reverification` is a custom requirement whose level or age Clerk
-  ///   doesn't support.
+  /// - Throws: ``ReverificationCancelledError`` when the user closes the sheet or the session
+  ///   changes before they verify, or an error when no one is signed in or `reverification` is a
+  ///   custom requirement whose level or age Clerk doesn't support.
   public func reverify(_ reverification: ReverificationConfig) async throws {
     try await Reverifier(clerk: self)(reverification)
   }
@@ -43,8 +43,8 @@ extension Clerk {
   ///
   /// Other calls can share the sheet, so cancelling the calling task doesn't close a sheet that's
   /// up. The call waits for that sheet to close, then throws ``ReverificationCancelledError`` if
-  /// the user closed the sheet this call asked for without verifying, or `CancellationError`
-  /// otherwise. It doesn't run `operation` again.
+  /// the user closed the sheet this call asked for without verifying or the session changed, or
+  /// `CancellationError` otherwise. It doesn't run `operation` again.
   ///
   /// ```swift
   /// do {
@@ -56,10 +56,11 @@ extension Clerk {
   /// }
   /// ```
   ///
-  /// - Throws: ``ReverificationCancelledError`` when the user closes the sheet, an error when
-  ///   reverification is needed and no one is signed in, an error when `operation` throws a
-  ///   ``ReverificationRequiredError`` with a custom requirement whose level or age Clerk doesn't
-  ///   support, or the error `operation` throws.
+  /// - Throws: ``ReverificationCancelledError`` when the user closes the sheet or the session
+  ///   changes before `operation` runs again, an error when reverification is needed and no one
+  ///   is signed in, an error when `operation` throws a ``ReverificationRequiredError`` with a
+  ///   custom requirement whose level or age Clerk doesn't support, or the error `operation`
+  ///   throws.
   @discardableResult
   public func reverify<T>(_ operation: @MainActor () async throws -> T) async throws -> T {
     try await Reverifier(clerk: self)(operation)
