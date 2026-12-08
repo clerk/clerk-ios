@@ -72,10 +72,12 @@ struct PlatformReverificationSheetDisplay: ReverificationSheetDisplay {
 }
 
 private final class ReverificationHostingController: UIHostingController<PresentedReverificationView> {
+  private let request: ReverificationRequest
   private let finish: OneTimeAction<Void>
   private var sceneObserver: (any NSObjectProtocol)?
 
   init(clerk: Clerk, request: ReverificationRequest, onDismiss: @escaping @MainActor () -> Void) {
+    self.request = request
     finish = OneTimeAction { onDismiss() }
     super.init(rootView: PresentedReverificationView(clerk: clerk, request: request, dismiss: {}))
     rootView = PresentedReverificationView(clerk: clerk, request: request) { [weak self] in
@@ -100,6 +102,21 @@ private final class ReverificationHostingController: UIHostingController<Present
       queue: .main
     ) { [weak self] _ in
       MainActor.assumeIsolated { self?.end() }
+    }
+  }
+
+  /// A swipe down starts the dismissal before the user lets go, and the user can still cancel it.
+  override func viewWillDisappear(_ animated: Bool) {
+    super.viewWillDisappear(animated)
+    guard isBeingDismissed || presentingViewController?.isBeingDismissed == true else { return }
+    guard let coordinator = transitionCoordinator, coordinator.isInteractive else {
+      request.beginClosing()
+      return
+    }
+    coordinator.notifyWhenInteractionChanges { [request] context in
+      if !context.isCancelled {
+        request.beginClosing()
+      }
     }
   }
 
