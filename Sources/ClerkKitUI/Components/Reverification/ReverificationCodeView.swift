@@ -121,7 +121,9 @@ extension ReverificationCodeView {
 
     guard let session = flow.session else { return }
 
-    codeLimiter.forgetLastCodeSent()
+    let send = codeLimiter.beginCodeSend()
+    var deliveredTo: String?
+    defer { codeLimiter.endCodeSend(send, deliveredTo: deliveredTo) }
     do {
       switch (factor.strategy, stage) {
       case (.emailCode, _):
@@ -137,7 +139,7 @@ extension ReverificationCodeView {
       default:
         return
       }
-      codeLimiter.recordCodeSent(for: codeLimiterIdentifier)
+      deliveredTo = codeLimiterIdentifier
     } catch {
       guard !error.isCancellationError else { return }
       otpFieldIsFocused = false
