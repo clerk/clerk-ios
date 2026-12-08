@@ -96,10 +96,9 @@ final class ReverificationFlow {
       phase = .failed(error)
       return
     }
-    self.verification = verification
-
     switch verification.status {
     case .needsFirstFactor:
+      self.verification = verification
       if case .ready = phase { return }
       showRoot(
         Self.startingFactor(
@@ -110,6 +109,7 @@ final class ReverificationFlow {
       )
 
     case .needsSecondFactor:
+      self.verification = verification
       showRoot(
         Self.startingFactor(
           in: availableFactors(stage: .secondFactor),
