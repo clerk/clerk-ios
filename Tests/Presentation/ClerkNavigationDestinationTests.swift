@@ -58,6 +58,18 @@ struct ClerkNavigationDestinationTests {
   }
 
   @Test
+  func presentedDestinationReadsTheContextSetOnTheStackRoot() {
+    let context = InjectedContext()
+    let probe = ContextProbeLog()
+    let window = hostOffscreen(RootInjectingPresentingStack(context: context, probe: probe))
+    defer { window.close() }
+
+    runMainLoop { probe.reads != nil }
+
+    #expect(probe.reads == context.expectedReads(themePrimary: ClerkTheme.default.colors.primary))
+  }
+
+  @Test
   func destinationOwnedContextOverridesTheCarriedContext() {
     let carried = InjectedContext()
     let owned = InjectedContext()
@@ -141,6 +153,24 @@ private struct RootInjectingStack: View {
         .onAppear {
           if path.isEmpty { path.append(1) }
         }
+    }
+  }
+}
+
+private struct RootInjectingPresentingStack: View {
+  let context: InjectedContext
+  let probe: ContextProbeLog
+  @State private var isPresented = false
+
+  var body: some View {
+    NavigationStack {
+      Color.clear
+        .frame(width: 200, height: 200)
+        .clerkNavigationDestination(isPresented: $isPresented) {
+          ContextProbe(log: probe)
+        }
+        .injecting(context)
+        .onAppear { isPresented = true }
     }
   }
 }
