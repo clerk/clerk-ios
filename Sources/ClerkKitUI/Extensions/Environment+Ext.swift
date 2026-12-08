@@ -44,6 +44,10 @@ extension Clerk.Environment {
       .map(\.key)
   }
 
+  func signUpAccepts(_ field: SignUp.Field) -> Bool {
+    userSettings.attributes[field.rawValue]?.enabled == true
+  }
+
   /// Total count of authentication methods available for signing in.
   ///
   /// This counts:
