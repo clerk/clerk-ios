@@ -734,6 +734,36 @@ struct SignInTests {
     #expect(PKCE.challenge(for: pendingFlow.codeVerifier) == server.receivedChallenges.last)
   }
 
+  @Test(arguments: [false, true])
+  func sendEmailLinkWaitingForAnEarlierSendIsDroppedByAKeychainClear(signedIn: Bool) async throws {
+    let store = useKeychain(InMemoryKeychain())
+    Clerk.shared.client = nil
+    if signedIn {
+      try Clerk.shared.seedIdentity(deviceToken: "token", client: .mock)
+    }
+    let server = EmailLinkPrepareServer()
+    let signIn = emailLinkSignIn()
+    transport.stubSignInPrepareFirstFactor { _, body in
+      await server.prepare(body)
+      return signIn
+    }
+
+    let firstSend = Task { try await signIn.sendEmailLink() }
+    #expect(await server.waitForPrepares(1))
+    let queuedSend = Task { try await signIn.sendEmailLink() }
+    try await Task.sleep(for: .milliseconds(50))
+
+    try await Clerk.clearAllKeychainItemsAndWait()
+    server.releaseFirstPrepare()
+    _ = try await firstSend.value
+
+    await #expect(throws: CancellationError.self) {
+      try await queuedSend.value
+    }
+    #expect(server.receivedChallenges.count == 1)
+    #expect(try store.load() == nil)
+  }
+
   @Test
   func cancellingASendEmailLinkWaitingForAnEarlierSendLetsLaterSendsRun() async throws {
     let store = useKeychain(InMemoryKeychain())

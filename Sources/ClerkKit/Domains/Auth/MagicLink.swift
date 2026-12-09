@@ -131,6 +131,7 @@ struct MagicLinkSendOrigin {
   let transport: any APITransport
   let authFlowOwnerId: UUID?
   private let runtime: ClerkRuntimeScope
+  private let keychainClearCount: Int
 
   init() throws {
     runtime = Clerk.shared.runtimeScope
@@ -138,10 +139,14 @@ struct MagicLinkSendOrigin {
     store = clerk.dependencies.magicLinkStore
     transport = clerk.dependencies.transport
     authFlowOwnerId = AuthFlowRequestScope.ownerId
+    keychainClearCount = store.keychainClearCount
   }
 
   func ensureStillCurrent() throws {
     _ = try runtime.requireCurrentClerk()
+    guard store.keychainClearCount == keychainClearCount else {
+      throw CancellationError()
+    }
   }
 }
 
@@ -149,6 +154,7 @@ final class MagicLinkStore {
   private let keychain: any KeychainStorage
   private let ttl: TimeInterval = 10 * 60
   private let replacements = AsyncSerialQueue()
+  private(set) var keychainClearCount = 0
   private var inMemoryAuthFlowOwnership: (
     flowIdentity: FlowIdentity,
     ownerId: UUID
@@ -156,6 +162,10 @@ final class MagicLinkStore {
 
   init(keychain: any KeychainStorage) {
     self.keychain = keychain
+  }
+
+  func keychainWasCleared() {
+    keychainClearCount += 1
   }
 
   /// Stores the verifier for the active native magic-link flow.

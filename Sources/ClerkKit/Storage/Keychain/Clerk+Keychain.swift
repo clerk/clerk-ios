@@ -81,6 +81,7 @@ extension Clerk {
   @MainActor
   func clearKeychainItems() throws {
     dependencies.cacheWrites.discardPendingWrites()
+    dependencies.magicLinkStore.keychainWasCleared()
     let configuration = ClerkLogger.Configuration(options: options)
     var failures = Self.clearIdentity(configuration: configuration) {
       try identityController.clearIdentity()
