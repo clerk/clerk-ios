@@ -4,6 +4,7 @@
 @testable import ClerkKitUI
 import Testing
 
+@MainActor
 struct EmailLinkInitialSendTests {
   @Test
   func sendsTheFirstLink() {
@@ -17,7 +18,7 @@ struct EmailLinkInitialSendTests {
   func sendsAfterACodeWasSentToTheSameAddress() {
     #expect(EmailLinkVerificationView.needsInitialLink(
       currentVerification: Verification(status: .unverified, strategy: .emailCode),
-      lastLinkWasSentHere: false
+      lastLinkWasSentHere: true
     ))
   }
 

@@ -204,8 +204,8 @@ extension EmailLinkVerificationView {
 // MARK: - Helpers
 
 extension EmailLinkVerificationView {
-  private var linkRecipientIdentifier: String? {
-    guard let signIn = clerk.auth.currentSignIn else { return nil }
+  private func linkRecipientIdentifier(for signIn: SignIn?) -> String? {
+    guard let signIn else { return nil }
     switch mode {
     case .signIn(let factor):
       return [signIn.id, FactorStrategy.emailLink.rawValue, factor.emailAddressId ?? factor.safeIdentifier ?? ""]
@@ -237,10 +237,10 @@ extension EmailLinkVerificationView {
     switch mode {
     case .signIn:
       currentVerification = clerk.auth.currentSignIn?.firstFactorVerification
-      lastLinkWasSentHere = codeLimiter.lastCodeSentIdentifier == linkRecipientIdentifier
+      lastLinkWasSentHere = codeLimiter.lastCodeSentIdentifier == linkRecipientIdentifier(for: clerk.auth.currentSignIn)
     case .signInClientTrust:
       currentVerification = clerk.auth.currentSignIn?.secondFactorVerification
-      lastLinkWasSentHere = codeLimiter.lastCodeSentIdentifier == linkRecipientIdentifier
+      lastLinkWasSentHere = codeLimiter.lastCodeSentIdentifier == linkRecipientIdentifier(for: clerk.auth.currentSignIn)
     case .signUp:
       currentVerification = clerk.auth.currentSignUp?.emailVerification
       lastLinkWasSentHere = true
@@ -276,7 +276,9 @@ extension EmailLinkVerificationView {
           navigation.path = []
           return
         }
+        let recipient = linkRecipientIdentifier(for: signIn)
         try await signIn.sendEmailLink(emailAddressId: factor.emailAddressId).ensureStatusIsKnown()
+        deliveredTo = recipient
 
       case .signInClientTrust(let factor):
         guard let signIn = clerk.auth.currentSignIn else {
@@ -284,7 +286,9 @@ extension EmailLinkVerificationView {
           navigation.path = []
           return
         }
+        let recipient = linkRecipientIdentifier(for: signIn)
         try await signIn.sendMfaEmailLink(emailAddressId: factor.emailAddressId).ensureStatusIsKnown()
+        deliveredTo = recipient
 
       case .signUp:
         guard let signUp = clerk.auth.currentSignUp else {
@@ -294,7 +298,6 @@ extension EmailLinkVerificationView {
         }
         try await signUp.sendEmailLink()
       }
-      deliveredTo = linkRecipientIdentifier
       deliveryState = .sent
     } catch {
       deliveryState = .failed(error)
