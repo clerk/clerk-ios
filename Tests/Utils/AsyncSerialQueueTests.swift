@@ -60,8 +60,9 @@ struct AsyncSerialQueueTests {
     await Task.yield()
     cancelled.cancel()
 
-    await #expect(throws: CancellationError.self) {
-      try await cancelled.value
+    let cancelledResult = await result(of: cancelled, unblockingOnTimeout: firstGate.open)
+    #expect(throws: CancellationError.self) {
+      try cancelledResult.get()
     }
 
     firstGate.open()

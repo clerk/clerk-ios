@@ -750,8 +750,9 @@ struct SignInTests {
     try await Task.sleep(for: .milliseconds(50))
     cancelledSend.cancel()
 
-    await #expect(throws: CancellationError.self) {
-      try await cancelledSend.value
+    let cancelledResult = await result(of: cancelledSend, unblockingOnTimeout: server.releaseFirstPrepare)
+    #expect(throws: CancellationError.self) {
+      try cancelledResult.get()
     }
     #expect(server.receivedChallenges.count == 1)
 
