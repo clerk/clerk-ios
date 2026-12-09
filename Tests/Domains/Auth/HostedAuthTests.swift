@@ -336,6 +336,64 @@ struct HostedAuthFlowTests {
   }
 
   @Test
+  func startWithInvalidRedirectLeavesEarlierAttemptRunning() async throws {
+    let createParams = LockIsolated<JSON?>(nil)
+    var redeemedClient = Client.mock
+    redeemedClient.sessions = [.mock]
+    redeemedClient.lastActiveSessionId = Session.mock.id
+
+    let transport = FakeTransport.mockDefaults()
+    transport.stubHostedAuthCreate { body in
+      createParams.setValue(body)
+      return HostedAuthResource(object: "hosted_auth", url: "https://accounts.example.com/sign-in")
+    }
+    transport.stubHostedAuthRedeem { _ in
+      hostedAuthRedeemReply(client: redeemedClient)
+    }
+    configureHostedAuthForTesting(
+      transport: transport,
+      initialClient: .mockSignedOut
+    )
+
+    let auth = Clerk.shared.auth
+    let gate = ResponseGate()
+    let earlierAttempt = Task { @MainActor in
+      try await auth.performHostedAuth(
+        mode: nil,
+        redirectUrl: "myapp://callback",
+        prefersEphemeralWebBrowserSession: false,
+        webAuthentication: { _, _, _ in
+          gate.open("browserOpened")
+          await gate.wait("browserCanReturn")
+          try Task.checkCancellation()
+          return try makeHostedAuthCallbackUrl(
+            redirectUrl: "myapp://callback",
+            state: #require(createParams.value?["state"]?.stringValue),
+            rotatingTokenNonce: "nonce_123",
+            createdSessionId: Session.mock.id
+          )
+        }
+      )
+    }
+    await gate.wait("browserOpened")
+
+    await #expect(throws: ClerkClientError.self) {
+      try await auth.performHostedAuth(
+        mode: nil,
+        redirectUrl: "https://example.com/callback",
+        prefersEphemeralWebBrowserSession: false,
+        webAuthentication: { _, _, _ in
+          throw ClerkClientError(message: "Unexpected second browser launch.")
+        }
+      )
+    }
+
+    gate.open("browserCanReturn")
+    let session = try await earlierAttempt.value
+    #expect(session.id == Session.mock.id)
+  }
+
+  @Test
   func callerCancellationCancelsTheBrowserWithoutRedeeming() async throws {
     let redeemCalled = LockIsolated(false)
     let transport = FakeTransport.mockDefaults()
@@ -374,6 +432,121 @@ struct HostedAuthFlowTests {
       try await attempt.value
     }
     #expect(!redeemCalled.value)
+  }
+
+  @Test
+  func startWhileCreatingIsRejectedWithoutCancellingEarlierAttempt() async throws {
+    let createCalls = LockIsolated(0)
+    let createParams = LockIsolated<JSON?>(nil)
+    var redeemedClient = Client.mock
+    redeemedClient.sessions = [.mock]
+    redeemedClient.lastActiveSessionId = Session.mock.id
+
+    let transport = FakeTransport.mockDefaults()
+    transport.stubHostedAuthCreate { body in
+      createCalls.withValue { $0 += 1 }
+      createParams.setValue(body)
+      do {
+        _ = try await Clerk.shared.auth.performHostedAuth(
+          mode: nil,
+          redirectUrl: "myapp://callback",
+          prefersEphemeralWebBrowserSession: false,
+          webAuthentication: { _, _, _ in
+            throw ClerkClientError(message: "Unexpected second browser launch.")
+          }
+        )
+        Issue.record("Expected hosted auth started during create to throw")
+      } catch let error as ClerkClientError {
+        #expect(error.message == "A hosted authentication session is already in progress.")
+      }
+      return HostedAuthResource(object: "hosted_auth", url: "https://accounts.example.com/sign-in")
+    }
+    transport.stubHostedAuthRedeem { _ in
+      hostedAuthRedeemReply(client: redeemedClient)
+    }
+    configureHostedAuthForTesting(
+      transport: transport,
+      initialClient: .mockSignedOut
+    )
+
+    let session = try await Clerk.shared.auth.performHostedAuth(
+      mode: nil,
+      redirectUrl: "myapp://callback",
+      prefersEphemeralWebBrowserSession: false,
+      webAuthentication: { _, _, _ in
+        try makeHostedAuthCallbackUrl(
+          redirectUrl: "myapp://callback",
+          state: #require(createParams.value?["state"]?.stringValue),
+          rotatingTokenNonce: "nonce_123",
+          createdSessionId: Session.mock.id
+        )
+      }
+    )
+    #expect(session.id == Session.mock.id)
+    #expect(createCalls.value == 1)
+  }
+
+  @Test
+  func reconfigurationReleasesAttemptStillCreating() async throws {
+    let gate = ResponseGate()
+    let createCalls = LockIsolated(0)
+    let createParams = LockIsolated<JSON?>(nil)
+    var redeemedClient = Client.mock
+    redeemedClient.sessions = [.mock]
+    redeemedClient.lastActiveSessionId = Session.mock.id
+
+    let transport = FakeTransport.mockDefaults()
+    transport.stubHostedAuthCreate { body in
+      createCalls.withValue { $0 += 1 }
+      if createCalls.value == 1 {
+        gate.open("firstCreateStarted")
+        await gate.wait("firstCreateCanReturn")
+      } else {
+        createParams.setValue(body)
+      }
+      return HostedAuthResource(object: "hosted_auth", url: "https://accounts.example.com/sign-in")
+    }
+    transport.stubHostedAuthRedeem { _ in
+      hostedAuthRedeemReply(client: redeemedClient)
+    }
+    configureHostedAuthForTesting(
+      transport: transport,
+      initialClient: .mockSignedOut
+    )
+
+    let firstAttempt = Task {
+      try await Clerk.shared.auth.performHostedAuth(
+        mode: nil,
+        redirectUrl: "myapp://callback",
+        prefersEphemeralWebBrowserSession: false,
+        webAuthentication: { _, _, _ in
+          throw ClerkClientError(message: "Unexpected browser launch for the released attempt.")
+        }
+      )
+    }
+    await gate.wait("firstCreateStarted")
+
+    Auth.cancelHostedAuthForReconfiguration()
+
+    let session = try await Clerk.shared.auth.performHostedAuth(
+      mode: nil,
+      redirectUrl: "myapp://callback",
+      prefersEphemeralWebBrowserSession: false,
+      webAuthentication: { _, _, _ in
+        try makeHostedAuthCallbackUrl(
+          redirectUrl: "myapp://callback",
+          state: #require(createParams.value?["state"]?.stringValue),
+          rotatingTokenNonce: "nonce_123",
+          createdSessionId: Session.mock.id
+        )
+      }
+    )
+    #expect(session.id == Session.mock.id)
+
+    gate.open("firstCreateCanReturn")
+    await #expect(throws: CancellationError.self) {
+      try await firstAttempt.value
+    }
   }
 
   @Test

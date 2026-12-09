@@ -120,6 +120,9 @@ extension ExternalAccount {
   ///                                         browser session (default is `false`). When `true`, the session
   ///                                         does not persist cookies or other data between sessions, ensuring
   ///                                         a private browsing experience.
+  /// - Throws: An error if the OAuth flow fails.
+  ///   If another browser sign-in opens its browser while this one's is open, this one closes its browser
+  ///   and throws `CancellationError`.
   @available(iOSApplicationExtension, unavailable)
   @discardableResult @MainActor
   public func reauthorize(prefersEphemeralWebBrowserSession: Bool = false) async throws -> ExternalAccount {

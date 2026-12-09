@@ -555,6 +555,9 @@ extension Clerk {
     identityController.resetRuntimeIdentity()
     environment = nil
     sessionsByUserId = [:]
+    #if !os(tvOS) && !os(watchOS)
+    Auth.cancelHostedAuthForReconfiguration()
+    #endif
     WebAuthentication.cancelCurrentSession()
 
     #if canImport(AuthenticationServices) && !os(watchOS)
