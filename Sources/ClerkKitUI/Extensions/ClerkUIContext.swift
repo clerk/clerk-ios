@@ -19,6 +19,7 @@ struct ClerkUIContext: DynamicProperty {
   @Environment(UserProfileSheetNavigation.self) private var userProfileSheetNavigation: UserProfileSheetNavigation?
   @Environment(UserProfileBuiltInRouter.self) private var userProfileBuiltInRouter: UserProfileBuiltInRouter?
   @Environment(OrganizationProfileBuiltInRouter.self) private var organizationProfileBuiltInRouter: OrganizationProfileBuiltInRouter?
+  @Environment(ReverificationFlow.self) private var reverificationFlow: ReverificationFlow?
 
   var resolved: Resolved {
     Resolved(
@@ -28,7 +29,8 @@ struct ClerkUIContext: DynamicProperty {
       authNavigation: authNavigation,
       userProfileSheetNavigation: userProfileSheetNavigation,
       userProfileBuiltInRouter: userProfileBuiltInRouter,
-      organizationProfileBuiltInRouter: organizationProfileBuiltInRouter
+      organizationProfileBuiltInRouter: organizationProfileBuiltInRouter,
+      reverificationFlow: reverificationFlow
     )
   }
 
@@ -44,6 +46,7 @@ struct ClerkUIContext: DynamicProperty {
     let userProfileSheetNavigation: UserProfileSheetNavigation?
     let userProfileBuiltInRouter: UserProfileBuiltInRouter?
     let organizationProfileBuiltInRouter: OrganizationProfileBuiltInRouter?
+    let reverificationFlow: ReverificationFlow?
 
     func carry(into content: some View) -> some View {
       content
@@ -54,6 +57,7 @@ struct ClerkUIContext: DynamicProperty {
         .environment(userProfileSheetNavigation)
         .environment(userProfileBuiltInRouter)
         .environment(organizationProfileBuiltInRouter)
+        .environment(reverificationFlow)
     }
   }
 }

@@ -3,8 +3,6 @@
 //  Clerk
 //
 
-// swiftlint:disable file_length
-
 #if os(iOS) || os(macOS)
 
 import ClerkKit
@@ -259,6 +257,9 @@ extension SignInFactorCodeView {
       return
     }
 
+    let send = codeLimiter.beginCodeSend()
+    var deliveredTo: String?
+    defer { codeLimiter.endCodeSend(send, deliveredTo: deliveredTo) }
     do {
       switch factor.strategy {
       case .emailCode:
@@ -282,12 +283,12 @@ extension SignInFactorCodeView {
         signIn = try await signIn.sendResetPasswordPhoneCode(phoneNumberId: factor.phoneNumberId)
 
       default:
-        codeLimiter.recordCodeSent(for: codeLimiterIdentifier)
+        deliveredTo = codeLimiterIdentifier
         return
       }
 
       try signIn.ensureStatusIsKnown()
-      codeLimiter.recordCodeSent(for: codeLimiterIdentifier)
+      deliveredTo = codeLimiterIdentifier
     } catch {
       guard !error.isCancellationError else { return }
 
@@ -360,55 +361,6 @@ extension SignInFactorCodeView {
       ClerkLogger.error("Failed to attempt factor for sign in", error: error)
       otpFieldIsFocused = false
     }
-  }
-}
-
-// MARK: - ResendCodeButton
-
-/// A leaf view that isolates timer-driven countdown updates.
-/// Only this view re-renders every second, not the parent SignInFactorCodeView.
-private struct ResendCodeButton: View {
-  let codeLimiter: CodeLimiter
-  let identifier: String
-  let theme: ClerkTheme
-  let action: () async -> Void
-
-  private var remainingSeconds: Int {
-    codeLimiter.remainingCooldown(for: identifier)
-  }
-
-  var body: some View {
-    AsyncButton {
-      await action()
-    } label: { isRunning in
-      HStack(spacing: 2) {
-        Text("Didn't receive a code?", bundle: .module)
-        Group {
-          if remainingSeconds > 0 {
-            Text("Resend (\(remainingSeconds))", bundle: .module)
-              .foregroundStyle(theme.colors.mutedForeground)
-          } else {
-            Text("Resend", bundle: .module)
-              .foregroundStyle(theme.colors.primary)
-          }
-        }
-        .monospacedDigit()
-        .contentTransition(.numericText(countsDown: true))
-        .animation(.default, value: remainingSeconds)
-      }
-      .overlayProgressView(isActive: isRunning)
-      .frame(maxWidth: .infinity)
-    }
-    .buttonStyle(
-      .secondary(
-        config: .init(
-          emphasis: .none,
-          size: .small
-        )
-      )
-    )
-    .disabled(remainingSeconds > 0)
-    .simultaneousGesture(TapGesture())
   }
 }
 

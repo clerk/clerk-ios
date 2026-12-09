@@ -10,7 +10,7 @@ import SwiftUI
 
 struct ErrorView: View {
   @Environment(\.clerkTheme) private var theme
-  @Environment(\.dismiss) private var dismiss
+  private var dismiss = ClerkDismissAction()
 
   struct ActionConfig {
     let text: LocalizedStringKey
@@ -19,6 +19,11 @@ struct ErrorView: View {
 
   let error: Error
   var action: ActionConfig?
+
+  init(error: Error, action: ActionConfig? = nil) {
+    self.error = error
+    self.action = action
+  }
 
   var body: some View {
     VStack(alignment: .leading, spacing: 24) {

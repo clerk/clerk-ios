@@ -12,8 +12,15 @@ import Foundation
 final class CodeLimiter {
   static let defaultCooldown: TimeInterval = 30
 
+  struct CodeSend {
+    fileprivate let generation: Int
+    fileprivate let overlapsAnotherSend: Bool
+  }
+
   private var cooldownEndsAt: [String: Date] = [:]
   private(set) var lastCodeSentIdentifier: String?
+  private var sendGeneration = 0
+  private var sendsInFlight = 0
   private var now: Date
   private var stopTicking: (() -> Void)?
   private let currentDate: () -> Date
@@ -36,9 +43,35 @@ final class CodeLimiter {
   }
 
   func recordCodeSent(for identifier: String, cooldown: TimeInterval = defaultCooldown) {
+    startCooldown(for: identifier, cooldown: cooldown)
+    lastCodeSentIdentifier = identifier
+  }
+
+  func forgetLastCodeSent() {
+    lastCodeSentIdentifier = nil
+    sendGeneration += 1
+  }
+
+  func beginCodeSend() -> CodeSend {
+    forgetLastCodeSent()
+    defer { sendsInFlight += 1 }
+    return CodeSend(generation: sendGeneration, overlapsAnotherSend: sendsInFlight > 0)
+  }
+
+  /// The server verifies only the code it handled last, and it can handle overlapping requests in
+  /// any order, so only a send that nothing overlapped can say which identifier holds that code.
+  func endCodeSend(_ send: CodeSend, deliveredTo identifier: String?) {
+    sendsInFlight -= 1
+    guard let identifier else { return }
+    startCooldown(for: identifier, cooldown: Self.defaultCooldown)
+    if !send.overlapsAnotherSend, send.generation == sendGeneration {
+      lastCodeSentIdentifier = identifier
+    }
+  }
+
+  private func startCooldown(for identifier: String, cooldown: TimeInterval) {
     now = currentDate()
     cooldownEndsAt[identifier] = now.addingTimeInterval(cooldown)
-    lastCodeSentIdentifier = identifier
     startTimerIfNeeded()
   }
 
