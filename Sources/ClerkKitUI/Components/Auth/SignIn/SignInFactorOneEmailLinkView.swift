@@ -74,6 +74,10 @@ extension EmailLinkVerificationView {
     case sending
     case sent
     case failed(Error)
+
+    static func afterFailedSend(_ error: Error) -> DeliveryState {
+      error.isCancellationError ? .idle : .failed(error)
+    }
   }
 }
 
@@ -269,7 +273,9 @@ extension EmailLinkVerificationView {
       }
       deliveryState = .sent
     } catch {
-      deliveryState = .failed(error)
+      deliveryState = .afterFailedSend(error)
+      guard case .failed = deliveryState else { return }
+
       self.error = error
       ClerkLogger.error("Failed to send email link", error: error)
     }
