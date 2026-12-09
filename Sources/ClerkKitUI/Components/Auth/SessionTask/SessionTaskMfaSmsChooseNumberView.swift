@@ -199,8 +199,7 @@ struct SessionTaskMfaSmsChooseNumberView: View {
               backupCodes: backupCodes,
               mfaType: .phoneCode,
               token: token
-            ),
-            ifPathIsStill: pathAtStart
+            )
           )
         } else {
           _ = clerk.finishAuthFlowPresentation(token)
