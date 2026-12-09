@@ -127,7 +127,7 @@ extension UserProfileDeleteAccountConfirmationView {
     isDeleting = true
     do {
       let deletedUserID = user.id
-      try await user.delete()
+      try await clerk.reverify { try await user.delete() }
       forgetBiometricLocalCredentials(deletedUserID: deletedUserID)
       let shouldPresentAccountSwitcher = clerk.auth.sessions.count > 1
       dismiss()
@@ -137,6 +137,7 @@ extension UserProfileDeleteAccountConfirmationView {
       }
     } catch {
       isDeleting = false
+      if error.isUserCancelledError { return }
       ClerkLogger.error("Failed to delete account", error: error)
       if clerk.user?.id == confirmingUserID {
         self.error = error
