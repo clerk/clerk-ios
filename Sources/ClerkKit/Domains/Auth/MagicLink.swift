@@ -131,8 +131,7 @@ struct MagicLinkSendOrigin {
   let transport: any APITransport
   let authFlowOwnerId: UUID?
   private let runtime: ClerkRuntimeScope
-  private let clientId: String?
-  private let clientResponseGeneration: ClientResponseGeneration
+  private let identityClearCount: Int
 
   init() throws {
     runtime = Clerk.shared.runtimeScope
@@ -140,22 +139,14 @@ struct MagicLinkSendOrigin {
     store = clerk.dependencies.magicLinkStore
     transport = clerk.dependencies.transport
     authFlowOwnerId = AuthFlowRequestScope.ownerId
-    clientId = clerk.client?.id
-    clientResponseGeneration = clerk.clientResponseGeneration
+    identityClearCount = clerk.identityController.identityClearCount
   }
 
   func ensureStillCurrent() throws {
     let clerk = try runtime.requireCurrentClerk()
-    guard isSameClient(as: clerk) else {
+    guard clerk.identityController.identityClearCount == identityClearCount else {
       throw CancellationError()
     }
-  }
-
-  private func isSameClient(as clerk: Clerk) -> Bool {
-    guard let clientId else {
-      return clerk.client == nil && clerk.clientResponseGeneration == clientResponseGeneration
-    }
-    return clerk.client?.id == clientId
   }
 }
 
