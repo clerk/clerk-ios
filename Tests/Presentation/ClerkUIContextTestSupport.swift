@@ -17,6 +17,7 @@ struct ContextReads: Equatable {
   var userProfileSheetNavigation: ObjectIdentifier?
   var userProfileBuiltInRouter: ObjectIdentifier?
   var organizationProfileBuiltInRouter: ObjectIdentifier?
+  var reverificationFlow: ObjectIdentifier?
   var themePrimary: Color
 
   static let empty = ContextReads(themePrimary: ClerkTheme.default.colors.primary)
@@ -36,6 +37,7 @@ struct InjectedContext {
   let userProfileSheetNavigation = UserProfileSheetNavigation()
   let userProfileBuiltInRouter = UserProfileBuiltInRouter(push: { _ in }, dismissAction: { _ in })
   let organizationProfileBuiltInRouter = OrganizationProfileBuiltInRouter(push: { _ in }, dismissAction: { _ in })
+  let reverificationFlow = ReverificationFlow(level: .firstFactor)
 
   func expectedReads(themePrimary: Color) -> ContextReads {
     ContextReads(
@@ -46,6 +48,7 @@ struct InjectedContext {
       userProfileSheetNavigation: ObjectIdentifier(userProfileSheetNavigation),
       userProfileBuiltInRouter: ObjectIdentifier(userProfileBuiltInRouter),
       organizationProfileBuiltInRouter: ObjectIdentifier(organizationProfileBuiltInRouter),
+      reverificationFlow: ObjectIdentifier(reverificationFlow),
       themePrimary: themePrimary
     )
   }
@@ -60,6 +63,7 @@ extension View {
       .environment(context.userProfileSheetNavigation)
       .environment(context.userProfileBuiltInRouter)
       .environment(context.organizationProfileBuiltInRouter)
+      .environment(context.reverificationFlow)
   }
 }
 
@@ -73,6 +77,7 @@ struct ContextProbe: View {
   @Environment(UserProfileSheetNavigation.self) private var userProfileSheetNavigation: UserProfileSheetNavigation?
   @Environment(UserProfileBuiltInRouter.self) private var userProfileBuiltInRouter: UserProfileBuiltInRouter?
   @Environment(OrganizationProfileBuiltInRouter.self) private var organizationProfileBuiltInRouter: OrganizationProfileBuiltInRouter?
+  @Environment(ReverificationFlow.self) private var reverificationFlow: ReverificationFlow?
   @Environment(\.clerkTheme) private var theme
 
   var body: some View {
@@ -87,6 +92,7 @@ struct ContextProbe: View {
           userProfileSheetNavigation: userProfileSheetNavigation.map(ObjectIdentifier.init),
           userProfileBuiltInRouter: userProfileBuiltInRouter.map(ObjectIdentifier.init),
           organizationProfileBuiltInRouter: organizationProfileBuiltInRouter.map(ObjectIdentifier.init),
+          reverificationFlow: reverificationFlow.map(ObjectIdentifier.init),
           themePrimary: theme.colors.primary
         )
       }

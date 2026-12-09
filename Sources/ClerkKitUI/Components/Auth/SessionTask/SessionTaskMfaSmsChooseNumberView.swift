@@ -37,7 +37,11 @@ struct SessionTaskMfaSmsChooseNumberView: View {
 
   var body: some View {
     ScrollView {
-      if (availablePhoneNumbers.isEmpty && !isReservingForSecondFactor) || isSubmittingPhone {
+      if Self.showsAddPhoneForm(
+        hasAvailablePhoneNumbers: !availablePhoneNumbers.isEmpty,
+        isReservingForSecondFactor: isReservingForSecondFactor,
+        isSubmittingPhone: isSubmittingPhone
+      ) {
         addPhoneContent
       } else {
         chooseNumberContent
@@ -94,11 +98,25 @@ struct SessionTaskMfaSmsChooseNumberView: View {
   private var addPhoneContent: some View {
     SessionTaskAddPhoneForm(
       onBeginSubmit: { isSubmittingPhone = true },
-      onError: { isSubmittingPhone = false },
+      onError: { error in
+        isSubmittingPhone = false
+        if Self.chooserPresentsAddPhoneError(
+          error,
+          hasAvailablePhoneNumbers: !availablePhoneNumbers.isEmpty,
+          isReservingForSecondFactor: isReservingForSecondFactor
+        ) {
+          self.error = error
+        }
+      },
       token: token,
       onPhoneNumberCreated: { newPhoneNumber in
         guard clerk.authFlowPresentationIsCurrent(token) else { return }
-        try await newPhoneNumber.sendCode()
+        do {
+          try await newPhoneNumber.sendCode()
+        } catch {
+          selectedPhoneNumberId = newPhoneNumber.id
+          throw error
+        }
         guard clerk.authFlowPresentationIsCurrent(token) else { return }
         codeLimiter.recordCodeSent(for: newPhoneNumber.phoneNumber)
         navigation.appendPostAuthDestination(
@@ -199,6 +217,27 @@ struct SessionTaskMfaSmsChooseNumberView: View {
         ClerkLogger.error("Failed to send SMS code", error: error)
       }
     }
+  }
+
+  static func showsAddPhoneForm(
+    hasAvailablePhoneNumbers: Bool,
+    isReservingForSecondFactor: Bool,
+    isSubmittingPhone: Bool
+  ) -> Bool {
+    (!hasAvailablePhoneNumbers && !isReservingForSecondFactor) || isSubmittingPhone
+  }
+
+  static func chooserPresentsAddPhoneError(
+    _ error: Error,
+    hasAvailablePhoneNumbers: Bool,
+    isReservingForSecondFactor: Bool
+  ) -> Bool {
+    guard !error.isUserCancelledError else { return false }
+    return !showsAddPhoneForm(
+      hasAvailablePhoneNumbers: hasAvailablePhoneNumbers,
+      isReservingForSecondFactor: isReservingForSecondFactor,
+      isSubmittingPhone: false
+    )
   }
 }
 
