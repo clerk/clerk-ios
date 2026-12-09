@@ -327,38 +327,78 @@ struct AuthNavigationTests {
 
   @Test
   func aPostAuthStepPushesWhenTheUserStayedOnTheScreen() {
-    let navigation = AuthNavigation()
-    let session = session(pendingTasks: [.setupMfa])
-    let token = presentationToken(sessionId: session.id)
-    #expect(navigation.routeToSessionTaskStart(session: session, token: token))
-    #expect(navigation.appendPostAuthDestination(.taskMfaSmsChooseNumber(token: token)))
+    let (navigation, token) = navigationOnTheSmsChooser()
+    let action = navigation.beginAction()
     let pathAtSend = navigation.path
     let phoneNumber = PhoneNumber.mock
 
     #expect(navigation.appendPostAuthDestination(
       .taskVerifySms(phoneNumber: phoneNumber, token: token),
-      ifPathIsStill: pathAtSend
+      ifStillCurrent: action
     ))
     #expect(navigation.path == pathAtSend + [.taskVerifySms(phoneNumber: phoneNumber, token: token)])
   }
 
   @Test
   func aPostAuthStepDoesNotPushAfterTheUserLeftTheScreen() {
-    let navigation = AuthNavigation()
-    let session = session(pendingTasks: [.setupMfa])
-    let token = presentationToken(sessionId: session.id)
-    #expect(navigation.routeToSessionTaskStart(session: session, token: token))
-    #expect(navigation.appendPostAuthDestination(.taskMfaSmsChooseNumber(token: token)))
-    let pathAtSend = navigation.path
+    let (navigation, token) = navigationOnTheSmsChooser()
+    let action = navigation.beginAction()
 
     navigation.path.removeLast()
     let pathAfterBack = navigation.path
 
     #expect(!navigation.appendPostAuthDestination(
       .taskVerifySms(phoneNumber: .mock, token: token),
-      ifPathIsStill: pathAtSend
+      ifStillCurrent: action
     ))
     #expect(navigation.path == pathAfterBack)
+  }
+
+  @Test
+  func aPostAuthStepDoesNotPushAfterTheUserLeftAndCameBack() {
+    let (navigation, token) = navigationOnTheSmsChooser()
+    let action = navigation.beginAction()
+    let chooser = navigation.path.removeLast()
+    navigation.path.append(chooser)
+    let pathAfterReturn = navigation.path
+
+    #expect(!navigation.appendPostAuthDestination(
+      .taskVerifySms(phoneNumber: .mock, token: token),
+      ifStillCurrent: action
+    ))
+    #expect(navigation.path == pathAfterReturn)
+  }
+
+  @Test
+  func aPostAuthStepDoesNotPushAfterAnotherActionTookOver() {
+    let (navigation, token) = navigationOnTheSmsChooser()
+    let action = navigation.beginAction()
+
+    navigation.invalidatePendingActions()
+
+    #expect(!navigation.appendPostAuthDestination(
+      .taskVerifySms(phoneNumber: .mock, token: token),
+      ifStillCurrent: action
+    ))
+  }
+
+  @Test
+  func writingAnEqualPathKeepsAPendingActionCurrent() {
+    let (navigation, _) = navigationOnTheSmsChooser()
+    let action = navigation.beginAction()
+
+    navigation.path = navigation.path
+
+    #expect(navigation.isCurrent(action))
+  }
+
+  private func navigationOnTheSmsChooser() -> (AuthNavigation, AuthFlowPresentationToken) {
+    let navigation = AuthNavigation()
+    let session = session(pendingTasks: [.setupMfa])
+    let token = presentationToken(sessionId: session.id)
+    #expect(navigation.routeToSessionTaskStart(session: session, token: token))
+    #expect(navigation.appendPostAuthDestination(.taskMfaSmsChooseNumber(token: token)))
+    return (navigation, token)
   }
 
   private func session(pendingTasks: [Session.Task]) -> Session {

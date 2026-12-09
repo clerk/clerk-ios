@@ -19,7 +19,7 @@ struct SessionTaskMfaSmsChooseNumberView: View {
   @State private var addPhoneNumberIsPresented = false
   @State private var isReservingForSecondFactor = false
   @State private var selectedPhoneNumberId: String?
-  @State private var pathAtPhoneSubmit: [AuthView.Destination] = []
+  @State private var phoneSubmitAction: AuthNavigation.Action?
 
   let token: AuthFlowPresentationToken
 
@@ -100,7 +100,7 @@ struct SessionTaskMfaSmsChooseNumberView: View {
     SessionTaskAddPhoneForm(
       onBeginSubmit: {
         isSubmittingPhone = true
-        pathAtPhoneSubmit = navigation.path
+        phoneSubmitAction = navigation.beginAction()
       },
       onError: { error in
         isSubmittingPhone = false
@@ -123,9 +123,10 @@ struct SessionTaskMfaSmsChooseNumberView: View {
         }
         guard clerk.authFlowPresentationIsCurrent(token) else { return }
         codeLimiter.recordCodeSent(for: newPhoneNumber.phoneNumber)
+        guard let phoneSubmitAction else { return }
         navigation.appendPostAuthDestination(
           .taskVerifySms(phoneNumber: newPhoneNumber, token: token),
-          ifPathIsStill: pathAtPhoneSubmit
+          ifStillCurrent: phoneSubmitAction
         )
       }
     )
@@ -142,6 +143,7 @@ struct SessionTaskMfaSmsChooseNumberView: View {
       VStack(spacing: 12) {
         ForEach(availablePhoneNumbers) { phoneNumber in
           Button {
+            navigation.invalidatePendingActions()
             selectedPhoneNumberId = phoneNumber.id
           } label: {
             AddMfaSmsRow(
@@ -165,6 +167,7 @@ struct SessionTaskMfaSmsChooseNumberView: View {
       .padding(.bottom, 24)
 
       Button {
+        navigation.invalidatePendingActions()
         addPhoneNumberIsPresented = true
       } label: {
         Text("Add phone number", bundle: .module)
@@ -187,7 +190,7 @@ struct SessionTaskMfaSmsChooseNumberView: View {
 
   private func continueWithPhoneNumber(_ phoneNumber: PhoneNumber) async {
     guard clerk.authFlowPresentationIsCurrent(token) else { return }
-    let pathAtStart = navigation.path
+    let action = navigation.beginAction()
     if phoneNumber.verification?.status == .verified {
       isReservingForSecondFactor = true
       do {
@@ -217,7 +220,7 @@ struct SessionTaskMfaSmsChooseNumberView: View {
         codeLimiter.recordCodeSent(for: phoneNumber.phoneNumber)
         navigation.appendPostAuthDestination(
           .taskVerifySms(phoneNumber: phoneNumber, token: token),
-          ifPathIsStill: pathAtStart
+          ifStillCurrent: action
         )
       } catch {
         self.error = error

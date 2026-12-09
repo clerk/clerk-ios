@@ -12,12 +12,36 @@ import SwiftUI
 @MainActor
 @Observable
 final class AuthNavigation {
-  var path: [AuthView.Destination] = []
+  var path: [AuthView.Destination] = [] {
+    didSet {
+      if oldValue != path {
+        revision &+= 1
+      }
+    }
+  }
+
+  @ObservationIgnored private var revision = 0
 
   var preferredEmailStrategy: FactorStrategy?
 
   init(preferredEmailStrategy: FactorStrategy? = nil) {
     self.preferredEmailStrategy = preferredEmailStrategy
+  }
+
+  struct Action: Equatable {
+    fileprivate let revision: Int
+  }
+
+  func beginAction() -> Action {
+    Action(revision: revision)
+  }
+
+  func invalidatePendingActions() {
+    revision &+= 1
+  }
+
+  func isCurrent(_ action: Action) -> Bool {
+    action.revision == revision
   }
 
   @MainActor

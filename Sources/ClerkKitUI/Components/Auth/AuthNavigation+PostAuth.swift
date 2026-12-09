@@ -51,9 +51,9 @@ extension AuthNavigation {
   @discardableResult
   func appendPostAuthDestination(
     _ destination: AuthView.Destination,
-    ifPathIsStill expectedPath: [AuthView.Destination]
+    ifStillCurrent action: Action
   ) -> Bool {
-    guard path == expectedPath else { return false }
+    guard isCurrent(action) else { return false }
     return appendPostAuthDestination(destination)
   }
 

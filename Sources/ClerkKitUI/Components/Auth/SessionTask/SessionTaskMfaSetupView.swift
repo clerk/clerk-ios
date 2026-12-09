@@ -102,13 +102,14 @@ struct SessionTaskMfaSetupView: View {
       return
     }
 
+    let action = navigation.beginAction()
     do {
       let totp = try await clerk.reverify { try await user.createTOTP() }
       guard clerk.authFlowPresentationIsCurrent(token) else { return }
-      navigation.appendPostAuthDestination(.taskMfaTotp(
-        totpResource: totp,
-        token: token
-      ))
+      navigation.appendPostAuthDestination(
+        .taskMfaTotp(totpResource: totp, token: token),
+        ifStillCurrent: action
+      )
     } catch {
       if error.isUserCancelledError { return }
       self.error = error
