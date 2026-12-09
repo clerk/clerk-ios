@@ -16,6 +16,7 @@ struct EmailLinkVerificationView: View {
   @Environment(\.clerkTheme) private var theme
   @Environment(AuthNavigation.self) private var navigation
   @Environment(AuthState.self) private var authState
+  @Environment(CodeLimiter.self) private var codeLimiter
   @Environment(\.authFlowRequestOwnerId) private var authFlowRequestOwnerId
   @Environment(\.openURL) private var openURL
 
@@ -203,6 +204,20 @@ extension EmailLinkVerificationView {
 // MARK: - Helpers
 
 extension EmailLinkVerificationView {
+  private var codeLimiterIdentifier: String? {
+    guard let signIn = clerk.auth.currentSignIn else { return nil }
+    switch mode {
+    case .signIn(let factor):
+      return [signIn.id, FactorStrategy.emailLink.rawValue, factor.emailAddressId ?? factor.safeIdentifier ?? ""]
+        .joined(separator: ":")
+    case .signInClientTrust(let factor):
+      return [signIn.id, "client_trust", FactorStrategy.emailLink.rawValue, factor.emailAddressId ?? factor.safeIdentifier ?? ""]
+        .joined(separator: ":")
+    case .signUp:
+      return nil
+    }
+  }
+
   private var isSendingLink: Bool {
     if case .sending = deliveryState {
       true
@@ -217,19 +232,21 @@ extension EmailLinkVerificationView {
 extension EmailLinkVerificationView {
   @MainActor
   private func sendInitialLinkIfNeeded() async {
-    let alreadySent: Bool = switch mode {
+    let currentVerification: Verification?
+    let lastLinkWasSentHere: Bool
+    switch mode {
     case .signIn:
-      clerk.auth.currentSignIn?.firstFactorVerification?.strategy == .emailLink
-        && clerk.auth.currentSignIn?.firstFactorVerification?.status == .unverified
+      currentVerification = clerk.auth.currentSignIn?.firstFactorVerification
+      lastLinkWasSentHere = codeLimiter.lastCodeSentIdentifier == codeLimiterIdentifier
     case .signInClientTrust:
-      clerk.auth.currentSignIn?.secondFactorVerification?.strategy == .emailLink
-        && clerk.auth.currentSignIn?.secondFactorVerification?.status == .unverified
+      currentVerification = clerk.auth.currentSignIn?.secondFactorVerification
+      lastLinkWasSentHere = codeLimiter.lastCodeSentIdentifier == codeLimiterIdentifier
     case .signUp:
-      clerk.auth.currentSignUp?.emailVerification?.strategy == .emailLink
-        && clerk.auth.currentSignUp?.emailVerification?.status == .unverified
+      currentVerification = clerk.auth.currentSignUp?.emailVerification
+      lastLinkWasSentHere = true
     }
 
-    guard !alreadySent else {
+    guard Self.needsInitialLink(currentVerification: currentVerification, lastLinkWasSentHere: lastLinkWasSentHere) else {
       deliveryState = .sent
       return
     }
@@ -237,9 +254,19 @@ extension EmailLinkVerificationView {
     await sendLink()
   }
 
+  static func needsInitialLink(currentVerification: Verification?, lastLinkWasSentHere: Bool) -> Bool {
+    guard currentVerification?.strategy == .emailLink, currentVerification?.status == .unverified else {
+      return true
+    }
+    return !lastLinkWasSentHere
+  }
+
   @MainActor
   private func sendLink() async {
     deliveryState = .sending
+    let send = codeLimiter.beginCodeSend()
+    var deliveredTo: String?
+    defer { codeLimiter.endCodeSend(send, deliveredTo: deliveredTo) }
 
     do {
       switch mode {
@@ -249,7 +276,9 @@ extension EmailLinkVerificationView {
           navigation.path = []
           return
         }
+        let recipient = codeLimiterIdentifier
         try await signIn.sendEmailLink(emailAddressId: factor.emailAddressId).ensureStatusIsKnown()
+        deliveredTo = recipient
 
       case .signInClientTrust(let factor):
         guard let signIn = clerk.auth.currentSignIn else {
@@ -257,7 +286,9 @@ extension EmailLinkVerificationView {
           navigation.path = []
           return
         }
+        let recipient = codeLimiterIdentifier
         try await signIn.sendMfaEmailLink(emailAddressId: factor.emailAddressId).ensureStatusIsKnown()
+        deliveredTo = recipient
 
       case .signUp:
         guard let signUp = clerk.auth.currentSignUp else {
