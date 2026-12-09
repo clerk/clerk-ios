@@ -6745,7 +6745,7 @@
         "ar" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "للمتابعة إلى %@"
+            "value" : "متابعة إلى %@"
           }
         },
         "de" : {
@@ -6757,25 +6757,25 @@
         "el" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "για να συνεχίσετε στο %@"
+            "value" : "Συνέχεια στο %@"
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Para continuar a %@"
+            "value" : "Continuar a %@"
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Pour continuer vers %@"
+            "value" : "Continuer vers %@"
           }
         },
         "hi" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%@ पर जारी रखने के लिए"
+            "value" : "%@ पर जारी रखें"
           }
         },
         "it" : {
@@ -6787,13 +6787,13 @@
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%@に続けるには"
+            "value" : "%@に続ける"
           }
         },
         "ko" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%@(으)로 계속하려면"
+            "value" : "%@(으)로 계속"
           }
         },
         "pl" : {
