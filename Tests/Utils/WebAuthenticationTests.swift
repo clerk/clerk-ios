@@ -224,7 +224,66 @@ struct WebAuthenticationTests {
 
   @Test
   @MainActor
-  func secondStartFailsWithoutOverwritingActiveSession() async throws {
+  func secondStartReplacesActiveSessionThatNeverCompleted() async throws {
+    let authURL = try #require(URL(string: "https://example.com/oauth"))
+    let staleSessionProbe = SessionFactoryProbe()
+
+    let staleAuthentication = WebAuthentication(
+      url: authURL,
+      callbackURLScheme: "test"
+    ) { url, callbackURLScheme, completionHandler in
+      let stub = StubWebAuthenticationSession(
+        url: url,
+        callbackURLScheme: callbackURLScheme,
+        completionHandler: completionHandler,
+        startResult: true
+      )
+      staleSessionProbe.record(stub)
+      return stub
+    }
+
+    let staleTask = Task { @MainActor in
+      try await staleAuthentication.start()
+    }
+
+    let staleSession = await staleSessionProbe.waitForSession()
+    #expect(staleSession.startCallCount == 1)
+
+    let nextSessionProbe = SessionFactoryProbe()
+    let nextAuthentication = WebAuthentication(
+      url: authURL,
+      callbackURLScheme: "test"
+    ) { url, callbackURLScheme, completionHandler in
+      let stub = StubWebAuthenticationSession(
+        url: url,
+        callbackURLScheme: callbackURLScheme,
+        completionHandler: completionHandler,
+        startResult: true
+      )
+      nextSessionProbe.record(stub)
+      return stub
+    }
+
+    let nextTask = Task { @MainActor in
+      try await nextAuthentication.start()
+    }
+
+    let nextSession = await nextSessionProbe.waitForSession()
+    #expect(nextSession.startCallCount == 1)
+    #expect(staleSession.cancelCallCount == 1)
+    await #expect(throws: CancellationError.self) {
+      try await staleTask.value
+    }
+
+    let callbackURL = try #require(URL(string: "test://callback?code=next"))
+    nextSession.complete(with: callbackURL, error: nil)
+    let result = try await nextTask.value
+    #expect(result == callbackURL)
+  }
+
+  @Test
+  @MainActor
+  func cancelledStartLeavesActiveSessionRunning() async throws {
     let authURL = try #require(URL(string: "https://example.com/oauth"))
     let activeSessionProbe = SessionFactoryProbe()
 
@@ -247,13 +306,13 @@ struct WebAuthenticationTests {
     }
 
     let activeSession = await activeSessionProbe.waitForSession()
-    #expect(activeSession.startCallCount == 1)
 
-    let competingAuthentication = WebAuthentication(
+    let cancelledAuthentication = WebAuthentication(
       url: authURL,
       callbackURLScheme: "test"
     ) { url, callbackURLScheme, completionHandler in
-      StubWebAuthenticationSession(
+      Issue.record("A cancelled start must not create a session")
+      return StubWebAuthenticationSession(
         url: url,
         callbackURLScheme: callbackURLScheme,
         completionHandler: completionHandler,
@@ -261,14 +320,14 @@ struct WebAuthenticationTests {
       )
     }
 
-    do {
-      _ = try await competingAuthentication.start()
-      Issue.record("Expected competing web authentication session to throw")
-    } catch let error as ClerkClientError {
-      #expect(error.message == "A web authentication session is already in progress.")
-    } catch {
-      Issue.record("Expected ClerkClientError, got \(error)")
+    let cancelledTask = Task { @MainActor in
+      withUnsafeCurrentTask { $0?.cancel() }
+      return try await cancelledAuthentication.start()
     }
+    await #expect(throws: CancellationError.self) {
+      try await cancelledTask.value
+    }
+    #expect(activeSession.cancelCallCount == 0)
 
     let callbackURL = try #require(URL(string: "test://callback?code=current"))
     activeSession.complete(with: callbackURL, error: nil)

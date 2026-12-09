@@ -272,7 +272,112 @@ struct HostedAuthFlowTests {
   }
 
   @Test
-  func overlappingStartIsRejectedBeforeCreatingAnotherTransfer() async throws {
+  func startWhileBrowserOpenCancelsEarlierAttempt() async throws {
+    let createCalls = LockIsolated(0)
+    let redeemCalls = LockIsolated(0)
+    let createParams = LockIsolated<JSON?>(nil)
+    var redeemedClient = Client.mock
+    redeemedClient.sessions = [.mock]
+    redeemedClient.lastActiveSessionId = Session.mock.id
+
+    let transport = FakeTransport.mockDefaults()
+    transport.stubHostedAuthCreate { body in
+      createCalls.withValue { $0 += 1 }
+      createParams.setValue(body)
+      return HostedAuthResource(object: "hosted_auth", url: "https://accounts.example.com/sign-in")
+    }
+    transport.stubHostedAuthRedeem { _ in
+      redeemCalls.withValue { $0 += 1 }
+      return hostedAuthRedeemReply(client: redeemedClient)
+    }
+    configureHostedAuthForTesting(
+      transport: transport,
+      initialClient: .mockSignedOut
+    )
+
+    let auth = Clerk.shared.auth
+    let earlierBrowserOpened = AsyncStream<Void>.makeStream()
+    let earlierAttempt = Task { @MainActor in
+      try await auth.performHostedAuth(
+        mode: nil,
+        redirectUrl: "myapp://callback",
+        prefersEphemeralWebBrowserSession: false,
+        webAuthentication: { _, _, _ in
+          earlierBrowserOpened.continuation.yield()
+          try await Task.sleep(for: .seconds(60))
+          throw ClerkClientError(message: "The earlier browser was not cancelled.")
+        }
+      )
+    }
+    for await _ in earlierBrowserOpened.stream {
+      break
+    }
+
+    let session = try await auth.performHostedAuth(
+      mode: nil,
+      redirectUrl: "myapp://callback",
+      prefersEphemeralWebBrowserSession: false,
+      webAuthentication: { _, _, _ in
+        try makeHostedAuthCallbackUrl(
+          redirectUrl: "myapp://callback",
+          state: #require(createParams.value?["state"]?.stringValue),
+          rotatingTokenNonce: "nonce_123",
+          createdSessionId: Session.mock.id
+        )
+      }
+    )
+
+    await #expect(throws: CancellationError.self) {
+      try await earlierAttempt.value
+    }
+    #expect(session.id == Session.mock.id)
+    #expect(createCalls.value == 2)
+    #expect(redeemCalls.value == 1)
+  }
+
+  @Test
+  func callerCancellationCancelsTheBrowserWithoutRedeeming() async throws {
+    let redeemCalled = LockIsolated(false)
+    let transport = FakeTransport.mockDefaults()
+    transport.stubHostedAuthCreate { _ in
+      HostedAuthResource(object: "hosted_auth", url: "https://accounts.example.com/sign-in")
+    }
+    transport.stubHostedAuthRedeem { _ in
+      redeemCalled.setValue(true)
+      return hostedAuthRedeemReply(client: .mock)
+    }
+    configureHostedAuthForTesting(
+      transport: transport,
+      initialClient: .mockSignedOut
+    )
+
+    let browserOpened = AsyncStream<Void>.makeStream()
+    let attempt = Task { @MainActor in
+      try await Clerk.shared.auth.performHostedAuth(
+        mode: nil,
+        redirectUrl: "myapp://callback",
+        prefersEphemeralWebBrowserSession: false,
+        webAuthentication: { _, _, _ in
+          browserOpened.continuation.yield()
+          try await Task.sleep(for: .seconds(60))
+          throw ClerkClientError(message: "The browser was not cancelled.")
+        }
+      )
+    }
+    for await _ in browserOpened.stream {
+      break
+    }
+
+    attempt.cancel()
+
+    await #expect(throws: CancellationError.self) {
+      try await attempt.value
+    }
+    #expect(!redeemCalled.value)
+  }
+
+  @Test
+  func startWhileRedeemingIsRejectedBeforeCreatingAnotherTransfer() async throws {
     let createCalls = LockIsolated(0)
     let createParams = LockIsolated<JSON?>(nil)
     var redeemedClient = Client.mock
@@ -286,35 +391,33 @@ struct HostedAuthFlowTests {
       return HostedAuthResource(object: "hosted_auth", url: "https://accounts.example.com/sign-in")
     }
     transport.stubHostedAuthRedeem { _ in
-      hostedAuthRedeemReply(client: redeemedClient)
+      do {
+        _ = try await Clerk.shared.auth.performHostedAuth(
+          mode: nil,
+          redirectUrl: "myapp://callback",
+          prefersEphemeralWebBrowserSession: false,
+          webAuthentication: { _, _, _ in
+            throw ClerkClientError(message: "Unexpected second browser launch.")
+          }
+        )
+        Issue.record("Expected hosted auth started during redeem to throw")
+      } catch let error as ClerkClientError {
+        #expect(error.message == "A hosted authentication session is already in progress.")
+        #expect(createCalls.value == 1)
+      }
+      return hostedAuthRedeemReply(client: redeemedClient)
     }
     configureHostedAuthForTesting(
       transport: transport,
       initialClient: .mockSignedOut
     )
 
-    let auth = Clerk.shared.auth
-    let session = try await auth.performHostedAuth(
+    let session = try await Clerk.shared.auth.performHostedAuth(
       mode: nil,
       redirectUrl: "myapp://callback",
       prefersEphemeralWebBrowserSession: false,
       webAuthentication: { _, _, _ in
-        do {
-          _ = try await auth.performHostedAuth(
-            mode: nil,
-            redirectUrl: "myapp://callback",
-            prefersEphemeralWebBrowserSession: false,
-            webAuthentication: { _, _, _ in
-              throw ClerkClientError(message: "Unexpected second browser launch.")
-            }
-          )
-          Issue.record("Expected overlapping hosted auth to throw")
-        } catch let error as ClerkClientError {
-          #expect(error.message == "A hosted authentication session is already in progress.")
-          #expect(createCalls.value == 1)
-        }
-
-        return try makeHostedAuthCallbackUrl(
+        try makeHostedAuthCallbackUrl(
           redirectUrl: "myapp://callback",
           state: #require(createParams.value?["state"]?.stringValue),
           rotatingTokenNonce: "nonce_123",
