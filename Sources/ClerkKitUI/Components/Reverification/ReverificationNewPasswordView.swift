@@ -44,36 +44,36 @@ struct ReverificationNewPasswordView: View {
 
         VStack(spacing: 24) {
           VStack(spacing: 8) {
-          ClerkTextField(
-            "New password",
-            text: $flow.newPassword,
-            isSecure: true,
-            fieldState: flow.newPasswordError != nil ? .error : .default,
-            accessibilityIdentifier: ClerkAccessibilityIdentifiers.Reverification.newPassword
-          )
-          .textContentType(ClerkE2EEnvironment.isEnabled ? nil : .newPassword)
-          .hiddenTextField(text: .constant(clerk.user?.usernameForPasswordKeeper ?? ""), textContentType: .username)
-          #if os(iOS)
-          .textInputAutocapitalization(.never)
-          #endif
-          .autocorrectionDisabled()
-          .focused($focusedField, equals: .new)
-          .onFirstAppear {
-            focusedField = .new
-          }
+            ClerkTextField(
+              "New password",
+              text: $flow.newPassword,
+              isSecure: true,
+              fieldState: flow.newPasswordError != nil ? .error : .default,
+              accessibilityIdentifier: ClerkAccessibilityIdentifiers.Reverification.newPassword
+            )
+            .textContentType(ClerkE2EEnvironment.isEnabled ? nil : .newPassword)
+            .hiddenTextField(text: .constant(clerk.user?.usernameForPasswordKeeper ?? ""), textContentType: .username)
+            #if os(iOS)
+            .textInputAutocapitalization(.never)
+            #endif
+            .autocorrectionDisabled()
+            .focused($focusedField, equals: .new)
+            .onFirstAppear {
+              focusedField = .new
+            }
 
-          ClerkTextField(
-            "Confirm password",
-            text: $flow.confirmNewPassword,
-            isSecure: true,
-            accessibilityIdentifier: ClerkAccessibilityIdentifiers.Reverification.confirmPassword
-          )
-          .textContentType(ClerkE2EEnvironment.isEnabled ? nil : .newPassword)
-          #if os(iOS)
-          .textInputAutocapitalization(.never)
-          #endif
-          .autocorrectionDisabled()
-          .focused($focusedField, equals: .confirm)
+            ClerkTextField(
+              "Confirm password",
+              text: $flow.confirmNewPassword,
+              isSecure: true,
+              accessibilityIdentifier: ClerkAccessibilityIdentifiers.Reverification.confirmPassword
+            )
+            .textContentType(ClerkE2EEnvironment.isEnabled ? nil : .newPassword)
+            #if os(iOS)
+            .textInputAutocapitalization(.never)
+            #endif
+            .autocorrectionDisabled()
+            .focused($focusedField, equals: .confirm)
 
             if let newPasswordError = flow.newPasswordError {
               ErrorText(error: newPasswordError, alignment: .leading)
