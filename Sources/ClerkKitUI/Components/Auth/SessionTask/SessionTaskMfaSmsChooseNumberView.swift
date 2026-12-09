@@ -104,6 +104,7 @@ struct SessionTaskMfaSmsChooseNumberView: View {
       },
       onError: { error in
         isSubmittingPhone = false
+        if let phoneSubmitAction, !navigation.isCurrent(phoneSubmitAction) { return }
         if Self.chooserPresentsAddPhoneError(
           error,
           hasAvailablePhoneNumbers: !availablePhoneNumbers.isEmpty,
@@ -212,8 +213,9 @@ struct SessionTaskMfaSmsChooseNumberView: View {
       } catch {
         isReservingForSecondFactor = false
         if error.isUserCancelledError { return }
-        self.error = error
         ClerkLogger.error("Failed to reserve phone number for second factor", error: error)
+        guard navigation.isCurrent(action) else { return }
+        self.error = error
       }
     } else {
       do {
@@ -225,8 +227,9 @@ struct SessionTaskMfaSmsChooseNumberView: View {
           ifStillCurrent: action
         )
       } catch {
-        self.error = error
         ClerkLogger.error("Failed to send SMS code", error: error)
+        guard navigation.isCurrent(action) else { return }
+        self.error = error
       }
     }
   }

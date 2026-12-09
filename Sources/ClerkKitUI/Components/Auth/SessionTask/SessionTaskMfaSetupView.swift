@@ -112,8 +112,9 @@ struct SessionTaskMfaSetupView: View {
       )
     } catch {
       if error.isUserCancelledError { return }
-      self.error = error
       ClerkLogger.error("Failed to create TOTP", error: error)
+      guard navigation.isCurrent(action) else { return }
+      self.error = error
     }
   }
 }
