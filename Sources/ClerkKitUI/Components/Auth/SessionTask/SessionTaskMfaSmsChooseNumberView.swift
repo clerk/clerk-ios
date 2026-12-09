@@ -143,7 +143,9 @@ struct SessionTaskMfaSmsChooseNumberView: View {
       VStack(spacing: 12) {
         ForEach(availablePhoneNumbers) { phoneNumber in
           Button {
-            navigation.invalidatePendingActions()
+            if selectedPhoneNumberId != phoneNumber.id {
+              navigation.invalidatePendingActions()
+            }
             selectedPhoneNumberId = phoneNumber.id
           } label: {
             AddMfaSmsRow(
