@@ -180,6 +180,7 @@ struct SessionTaskMfaVerifySmsView: View {
 
   private func handleSuccessfulVerification() async throws {
     guard clerk.authFlowPresentationIsCurrent(token) else { return }
+    let pathAtVerify = navigation.path
     let reserved = try await clerk.reverify { try await phoneNumber.setReservedForSecondFactor() }
     guard clerk.authFlowPresentationIsCurrent(token), !Task.isCancelled else { return }
     codeLimiter.clearRecord(for: codeLimiterIdentifier)
@@ -190,7 +191,8 @@ struct SessionTaskMfaVerifySmsView: View {
           backupCodes: backupCodes,
           mfaType: .phoneCode,
           token: token
-        )
+        ),
+        ifPathIsStill: pathAtVerify
       )
     } else {
       _ = clerk.finishAuthFlowPresentation(token)

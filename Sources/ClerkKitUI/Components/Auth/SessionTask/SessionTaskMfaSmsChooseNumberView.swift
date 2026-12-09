@@ -19,6 +19,7 @@ struct SessionTaskMfaSmsChooseNumberView: View {
   @State private var addPhoneNumberIsPresented = false
   @State private var isReservingForSecondFactor = false
   @State private var selectedPhoneNumberId: String?
+  @State private var pathAtPhoneSubmit: [AuthView.Destination] = []
 
   let token: AuthFlowPresentationToken
 
@@ -97,7 +98,10 @@ struct SessionTaskMfaSmsChooseNumberView: View {
 
   private var addPhoneContent: some View {
     SessionTaskAddPhoneForm(
-      onBeginSubmit: { isSubmittingPhone = true },
+      onBeginSubmit: {
+        isSubmittingPhone = true
+        pathAtPhoneSubmit = navigation.path
+      },
       onError: { error in
         isSubmittingPhone = false
         if Self.chooserPresentsAddPhoneError(
@@ -120,7 +124,8 @@ struct SessionTaskMfaSmsChooseNumberView: View {
         guard clerk.authFlowPresentationIsCurrent(token) else { return }
         codeLimiter.recordCodeSent(for: newPhoneNumber.phoneNumber)
         navigation.appendPostAuthDestination(
-          .taskVerifySms(phoneNumber: newPhoneNumber, token: token)
+          .taskVerifySms(phoneNumber: newPhoneNumber, token: token),
+          ifPathIsStill: pathAtPhoneSubmit
         )
       }
     )
@@ -182,6 +187,7 @@ struct SessionTaskMfaSmsChooseNumberView: View {
 
   private func continueWithPhoneNumber(_ phoneNumber: PhoneNumber) async {
     guard clerk.authFlowPresentationIsCurrent(token) else { return }
+    let pathAtStart = navigation.path
     if phoneNumber.verification?.status == .verified {
       isReservingForSecondFactor = true
       do {
@@ -193,7 +199,8 @@ struct SessionTaskMfaSmsChooseNumberView: View {
               backupCodes: backupCodes,
               mfaType: .phoneCode,
               token: token
-            )
+            ),
+            ifPathIsStill: pathAtStart
           )
         } else {
           _ = clerk.finishAuthFlowPresentation(token)
@@ -210,7 +217,8 @@ struct SessionTaskMfaSmsChooseNumberView: View {
         guard clerk.authFlowPresentationIsCurrent(token) else { return }
         codeLimiter.recordCodeSent(for: phoneNumber.phoneNumber)
         navigation.appendPostAuthDestination(
-          .taskVerifySms(phoneNumber: phoneNumber, token: token)
+          .taskVerifySms(phoneNumber: phoneNumber, token: token),
+          ifPathIsStill: pathAtStart
         )
       } catch {
         self.error = error

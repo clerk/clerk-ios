@@ -325,6 +325,42 @@ struct AuthNavigationTests {
     #expect(navigation.path == [.signUpCollectField(.username)])
   }
 
+  @Test
+  func aPostAuthStepPushesWhenTheUserStayedOnTheScreen() {
+    let navigation = AuthNavigation()
+    let session = session(pendingTasks: [.setupMfa])
+    let token = presentationToken(sessionId: session.id)
+    #expect(navigation.routeToSessionTaskStart(session: session, token: token))
+    #expect(navigation.appendPostAuthDestination(.taskMfaSmsChooseNumber(token: token)))
+    let pathAtSend = navigation.path
+    let phoneNumber = PhoneNumber.mock
+
+    #expect(navigation.appendPostAuthDestination(
+      .taskVerifySms(phoneNumber: phoneNumber, token: token),
+      ifPathIsStill: pathAtSend
+    ))
+    #expect(navigation.path == pathAtSend + [.taskVerifySms(phoneNumber: phoneNumber, token: token)])
+  }
+
+  @Test
+  func aPostAuthStepDoesNotPushAfterTheUserLeftTheScreen() {
+    let navigation = AuthNavigation()
+    let session = session(pendingTasks: [.setupMfa])
+    let token = presentationToken(sessionId: session.id)
+    #expect(navigation.routeToSessionTaskStart(session: session, token: token))
+    #expect(navigation.appendPostAuthDestination(.taskMfaSmsChooseNumber(token: token)))
+    let pathAtSend = navigation.path
+
+    navigation.path.removeLast()
+    let pathAfterBack = navigation.path
+
+    #expect(!navigation.appendPostAuthDestination(
+      .taskVerifySms(phoneNumber: .mock, token: token),
+      ifPathIsStill: pathAtSend
+    ))
+    #expect(navigation.path == pathAfterBack)
+  }
+
   private func session(pendingTasks: [Session.Task]) -> Session {
     var session = Session.mock
     session.status = .pending
