@@ -18,7 +18,6 @@ final class ClerkIdentityController {
 
   private(set) var serverClock = ServerClock()
   private(set) var clientResponseGeneration: ClientResponseGeneration = .initial
-  private(set) var identityClearCount = 0
   private var responseOrderingGate = ClientResponseOrderingGate()
   var lastServerDate: Date? {
     get { responseOrderingGate.lastAcceptedServerDate }
@@ -78,7 +77,6 @@ extension ClerkIdentityController {
 
   func resetRuntimeIdentity() {
     guard let clerk else { return }
-    identityClearCount += 1
     currentDeviceToken = nil
     hydrationFailed = false
     lastServerDate = nil
@@ -109,17 +107,9 @@ extension ClerkIdentityController {
       return false
     }
     hydrationFailed = false
-    if currentDeviceToken != nil, !keepsCurrentClient(identity) {
-      identityClearCount += 1
-    }
     prepareSessionTokensForIdentityChange(to: identity ?? .signedOut)
     apply(identity ?? .signedOut, fenceResponses: true, authFlowUpdate: .authoritativeIdentityChanged)
     return true
-  }
-
-  private func keepsCurrentClient(_ identity: ClerkIdentitySnapshot?) -> Bool {
-    guard let storedClientId = identity?.client?.id else { return false }
-    return storedClientId == clerk?.client?.id
   }
 
   func captureRequestIdentity(
@@ -150,7 +140,6 @@ extension ClerkIdentityController {
       ClerkIdentitySnapshot(state: .cleared, deviceToken: deviceToken, client: nil, serverDate: nil),
       fenceResponses: true
     )
-    identityClearCount += 1
     return .applied
   }
 
@@ -169,9 +158,6 @@ extension ClerkIdentityController {
       fenceResponses: true,
       preservingInvalidatedSessionTokens: invalidatedSessionTokens
     )
-    if deviceToken == nil {
-      identityClearCount += 1
-    }
     return true
   }
 
@@ -179,14 +165,12 @@ extension ClerkIdentityController {
     adoptStoredDeviceToken()
     guard currentDeviceToken != nil else { return }
     try commit(.signedOut, fenceResponses: true)
-    identityClearCount += 1
   }
 
   func clearIdentity() throws {
     guard let clerk else { return }
     invalidateAllSessionTokens()
     fenceClientResponses()
-    identityClearCount += 1
     currentDeviceToken = nil
     lastServerDate = nil
     clerk.setClientFromIdentityController(nil)
