@@ -128,6 +128,7 @@ struct MagicLinkCallback: Equatable {
 final class MagicLinkStore {
   private let keychain: any KeychainStorage
   private let ttl: TimeInterval = 10 * 60
+  private let replacements = AsyncSerialQueue()
   private var inMemoryAuthFlowOwnership: (
     flowIdentity: FlowIdentity,
     ownerId: UUID
@@ -166,21 +167,23 @@ final class MagicLinkStore {
     responseKeptEarlierChallenge: (Response) -> Bool = { _ in false },
     prepare: @MainActor () async throws -> Response
   ) async throws -> Response {
-    let earlierFlow = try load()
-    let earlierOwnerId = earlierFlow.flatMap(self.authFlowOwnerId(for:))
-    try save(kind: kind, flowId: flowId, codeVerifier: codeVerifier, authFlowOwnerId: authFlowOwnerId)
+    try await replacements.run {
+      let earlierFlow = try load()
+      let earlierOwnerId = earlierFlow.flatMap(self.authFlowOwnerId(for:))
+      try save(kind: kind, flowId: flowId, codeVerifier: codeVerifier, authFlowOwnerId: authFlowOwnerId)
 
-    do {
-      let response = try await prepare()
-      if responseKeptEarlierChallenge(response) {
-        undoReplacement(of: earlierFlow, ownerId: earlierOwnerId, byFlowWith: codeVerifier)
+      do {
+        let response = try await prepare()
+        if responseKeptEarlierChallenge(response) {
+          undoReplacement(of: earlierFlow, ownerId: earlierOwnerId, byFlowWith: codeVerifier)
+        }
+        return response
+      } catch {
+        if serverKeptEarlierChallenge(after: error, kind: kind) {
+          undoReplacement(of: earlierFlow, ownerId: earlierOwnerId, byFlowWith: codeVerifier)
+        }
+        throw error
       }
-      return response
-    } catch {
-      if serverKeptEarlierChallenge(after: error, kind: kind) {
-        undoReplacement(of: earlierFlow, ownerId: earlierOwnerId, byFlowWith: codeVerifier)
-      }
-      throw error
     }
   }
 
