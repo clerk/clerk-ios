@@ -204,8 +204,8 @@ extension EmailLinkVerificationView {
 // MARK: - Helpers
 
 extension EmailLinkVerificationView {
-  private func linkRecipientIdentifier(for signIn: SignIn?) -> String? {
-    guard let signIn else { return nil }
+  private var codeLimiterIdentifier: String? {
+    guard let signIn = clerk.auth.currentSignIn else { return nil }
     switch mode {
     case .signIn(let factor):
       return [signIn.id, FactorStrategy.emailLink.rawValue, factor.emailAddressId ?? factor.safeIdentifier ?? ""]
@@ -237,10 +237,10 @@ extension EmailLinkVerificationView {
     switch mode {
     case .signIn:
       currentVerification = clerk.auth.currentSignIn?.firstFactorVerification
-      lastLinkWasSentHere = codeLimiter.lastCodeSentIdentifier == linkRecipientIdentifier(for: clerk.auth.currentSignIn)
+      lastLinkWasSentHere = codeLimiter.lastCodeSentIdentifier == codeLimiterIdentifier
     case .signInClientTrust:
       currentVerification = clerk.auth.currentSignIn?.secondFactorVerification
-      lastLinkWasSentHere = codeLimiter.lastCodeSentIdentifier == linkRecipientIdentifier(for: clerk.auth.currentSignIn)
+      lastLinkWasSentHere = codeLimiter.lastCodeSentIdentifier == codeLimiterIdentifier
     case .signUp:
       currentVerification = clerk.auth.currentSignUp?.emailVerification
       lastLinkWasSentHere = true
@@ -276,7 +276,7 @@ extension EmailLinkVerificationView {
           navigation.path = []
           return
         }
-        let recipient = linkRecipientIdentifier(for: signIn)
+        let recipient = codeLimiterIdentifier
         try await signIn.sendEmailLink(emailAddressId: factor.emailAddressId).ensureStatusIsKnown()
         deliveredTo = recipient
 
@@ -286,7 +286,7 @@ extension EmailLinkVerificationView {
           navigation.path = []
           return
         }
-        let recipient = linkRecipientIdentifier(for: signIn)
+        let recipient = codeLimiterIdentifier
         try await signIn.sendMfaEmailLink(emailAddressId: factor.emailAddressId).ensureStatusIsKnown()
         deliveredTo = recipient
 
