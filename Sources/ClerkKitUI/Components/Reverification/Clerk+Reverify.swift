@@ -325,8 +325,16 @@ final class ReverificationRequest {
   }
 
   func markComplete(verifiedSessionId: String?, result: ReverificationResult = ReverificationResult()) {
-    guard !isClosing, identity == nil || identity?.sessionId == verifiedSessionId else { return }
+    guard !isClosing, isFor(sessionId: verifiedSessionId) else { return }
     completion = result
+  }
+
+  func callerPasswordReset(forSheetOn sessionId: String?) -> ReverificationResult.PasswordReset? {
+    isFor(sessionId: sessionId) ? callerPasswordReset : nil
+  }
+
+  private func isFor(sessionId: String?) -> Bool {
+    identity == nil || identity?.sessionId == sessionId
   }
 
   func beginClosing() {
@@ -385,7 +393,7 @@ struct PresentedReverificationView: View {
   var body: some View {
     ReverificationView(
       level: request.level,
-      callerPasswordReset: request.callerPasswordReset
+      callerPasswordReset: request.callerPasswordReset(forSheetOn: clerk.session?.id)
     ) { verifiedSessionId, result in
       request.markComplete(verifiedSessionId: verifiedSessionId, result: result)
     }

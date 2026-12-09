@@ -27,7 +27,11 @@ struct ReverificationPasswordView: View {
       VStack(spacing: 0) {
         VStack(spacing: 8) {
           HeaderView(style: .title, text: "Verification required")
-          HeaderView(style: .subtitle, text: "Enter your current password to continue")
+          if let savingNewPasswordReason {
+            savingNewPasswordWarning(reason: savingNewPasswordReason)
+          } else {
+            HeaderView(style: .subtitle, text: "Enter your current password to continue")
+          }
         }
         .padding(.bottom, 32)
 
@@ -49,9 +53,7 @@ struct ReverificationPasswordView: View {
               isFocused = true
             }
 
-            if let passwordResetReason, flow.callerChoseNewPassword, flow.resetPasswordFactor != nil {
-              savingNewPasswordWarning(reason: passwordResetReason)
-            } else if let fieldError {
+            if savingNewPasswordReason == nil, let fieldError {
               ErrorText(error: fieldError, alignment: .leading)
                 .font(theme.fonts.subheadline)
                 .transition(.blurReplace.animation(.default.speed(2)))
@@ -100,22 +102,25 @@ struct ReverificationPasswordView: View {
     }
   }
 
+  private var savingNewPasswordReason: ReverificationFlow.PasswordResetReason? {
+    guard flow.resetsWithCallersPassword, flow.resetPasswordFactor != nil else { return nil }
+    return passwordResetReason
+  }
+
+  @ViewBuilder
   private func savingNewPasswordWarning(reason: ReverificationFlow.PasswordResetReason) -> some View {
-    Group {
-      switch reason {
-      case .pwned:
-        WarningText("Your current password was found in a data breach. Confirm it's you to save your new password.", bundle: .module)
-      case .compromised:
-        WarningText("Your current password can't be used anymore. Confirm it's you to save your new password.", bundle: .module)
-      }
+    switch reason {
+    case .pwned:
+      WarningText("Your current password was found in a data breach. Confirm it's you to save your new password.", bundle: .module)
+    case .compromised:
+      WarningText("Your current password can't be used anymore. Confirm it's you to save your new password.", bundle: .module)
     }
-    .frame(maxWidth: .infinity, alignment: .leading)
   }
 
   @ViewBuilder
   private func resetButtonLabel(resetFactor: Factor) -> some View {
     let identifier = resetFactor.safeIdentifier ?? ""
-    if !flow.callerChoseNewPassword {
+    if !flow.resetsWithCallersPassword {
       Text("Reset password", bundle: .module)
     } else if resetFactor.strategy == .resetPasswordPhoneCode {
       Text("Send SMS code to \(identifier.formattedAsPhoneNumberIfPossible)", bundle: .module)

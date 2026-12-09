@@ -303,6 +303,23 @@ struct ReverificationFlowTests {
   }
 
   @Test
+  func aResetAfterTheCallersPasswordWasRejectedAsksForTheNewPassword() {
+    let flow = ReverificationFlow(
+      level: .firstFactor,
+      callerPasswordReset: .init(newPassword: "form-password", signOutOfOtherSessions: false)
+    )
+    flow.startPasswordReset(with: resetEmail, reason: .pwned)
+    flow.rejectNewPassword(ClerkAPIError(code: "form_password_length_too_short"))
+    flow.newPassword = "half-typed"
+    flow.path = []
+
+    flow.startPasswordReset(with: resetEmail, reason: .pwned)
+
+    #expect(!flow.resetsWithCallersPassword)
+    #expect(flow.path == [.newPassword(resetFactor: resetEmail, reason: .pwned)])
+  }
+
+  @Test
   func aRejectedCallerPasswordAsksForANewOneOnce() {
     let flow = ReverificationFlow(
       level: .firstFactor,

@@ -64,12 +64,14 @@ final class ReverificationFlow {
   var signOutOfOtherSessions = false
   var newPasswordError: Error?
   let callerChoseNewPassword: Bool
+  private(set) var resetsWithCallersPassword: Bool
   private var passwordResetReason: PasswordResetReason?
   private(set) var passwordReset: ReverificationResult.PasswordReset?
 
   init(level: SessionVerification.Level, callerPasswordReset: ReverificationResult.PasswordReset? = nil) {
     self.level = level
     callerChoseNewPassword = callerPasswordReset != nil
+    resetsWithCallersPassword = callerChoseNewPassword
     if let callerPasswordReset {
       newPassword = callerPasswordReset.newPassword
       confirmNewPassword = callerPasswordReset.newPassword
@@ -167,11 +169,12 @@ final class ReverificationFlow {
 
   func startPasswordReset(with resetFactor: Factor, reason: PasswordResetReason) {
     passwordResetReason = reason
-    path.append(callerChoseNewPassword ? .factor(resetFactor, .firstFactor) : .newPassword(resetFactor: resetFactor, reason: reason))
+    path.append(resetsWithCallersPassword ? .factor(resetFactor, .firstFactor) : .newPassword(resetFactor: resetFactor, reason: reason))
   }
 
   func rejectNewPassword(_ error: Error) {
     newPasswordError = error
+    resetsWithCallersPassword = false
     guard case .factor(let resetFactor, _) = path.last, resetFactor.isResetFactor else { return }
     path.removeLast()
     if case .newPassword = path.last { return }
