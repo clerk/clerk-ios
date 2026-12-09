@@ -171,8 +171,7 @@ extension SignUp {
       kind: .signUp,
       flowId: id,
       codeVerifier: pkcePair.verifier,
-      authFlowOwnerId: AuthFlowRequestScope.ownerId,
-      ensureStillCurrent: origin.ensureStillCurrent
+      startedIn: origin
     ) {
       try await origin.transport.send(SignUpAPI.prepareVerification(
         signUpId: id,

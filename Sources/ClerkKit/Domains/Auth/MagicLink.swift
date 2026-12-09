@@ -129,6 +129,7 @@ struct MagicLinkCallback: Equatable {
 struct MagicLinkSendOrigin {
   let store: MagicLinkStore
   let transport: any APITransport
+  let authFlowOwnerId: UUID?
   private let runtime: ClerkRuntimeScope
   private let clientResponseGeneration: ClientResponseGeneration
 
@@ -137,6 +138,7 @@ struct MagicLinkSendOrigin {
     let clerk = try runtime.requireCurrentClerk()
     store = clerk.dependencies.magicLinkStore
     transport = clerk.dependencies.transport
+    authFlowOwnerId = AuthFlowRequestScope.ownerId
     clientResponseGeneration = clerk.clientResponseGeneration
   }
 
@@ -186,16 +188,15 @@ final class MagicLinkStore {
     kind: PendingMagicLinkFlow.Kind,
     flowId: String,
     codeVerifier: String,
-    authFlowOwnerId: UUID?,
-    ensureStillCurrent: @MainActor () throws -> Void,
+    startedIn origin: MagicLinkSendOrigin,
     responseKeptEarlierChallenge: (Response) -> Bool = { _ in false },
     prepare: @MainActor () async throws -> Response
   ) async throws -> Response {
     try await replacements.run {
-      try ensureStillCurrent()
+      try origin.ensureStillCurrent()
       let earlierFlow = try load()
       let earlierOwnerId = earlierFlow.flatMap(self.authFlowOwnerId(for:))
-      try save(kind: kind, flowId: flowId, codeVerifier: codeVerifier, authFlowOwnerId: authFlowOwnerId)
+      try save(kind: kind, flowId: flowId, codeVerifier: codeVerifier, authFlowOwnerId: origin.authFlowOwnerId)
 
       do {
         let response = try await prepare()

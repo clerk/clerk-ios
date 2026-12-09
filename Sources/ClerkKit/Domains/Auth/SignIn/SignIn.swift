@@ -101,8 +101,7 @@ extension SignIn {
       kind: .signIn,
       flowId: id,
       codeVerifier: pkcePair.verifier,
-      authFlowOwnerId: AuthFlowRequestScope.ownerId,
-      ensureStillCurrent: origin.ensureStillCurrent,
+      startedIn: origin,
       responseKeptEarlierChallenge: { $0.status.isUnknown },
       prepare: {
         try await prepare(origin.transport, resolvedRedirectUri, pkcePair.challenge)
