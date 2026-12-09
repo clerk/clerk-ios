@@ -63,11 +63,18 @@ final class ReverificationFlow {
   var confirmNewPassword = ""
   var signOutOfOtherSessions = false
   var newPasswordError: Error?
+  let callerChoseNewPassword: Bool
+  private var passwordResetReason: PasswordResetReason?
   private(set) var passwordReset: ReverificationResult.PasswordReset?
 
-  init(level: SessionVerification.Level, signOutOfOtherSessions: Bool = false) {
+  init(level: SessionVerification.Level, callerPasswordReset: ReverificationResult.PasswordReset? = nil) {
     self.level = level
-    self.signOutOfOtherSessions = signOutOfOtherSessions
+    callerChoseNewPassword = callerPasswordReset != nil
+    if let callerPasswordReset {
+      newPassword = callerPasswordReset.newPassword
+      confirmNewPassword = callerPasswordReset.newPassword
+      signOutOfOtherSessions = callerPasswordReset.signOutOfOtherSessions
+    }
   }
 
   func start(session: Session?, hasLocalBiometricCredential: Bool) async {
@@ -158,10 +165,18 @@ final class ReverificationFlow {
     await handle(verification)
   }
 
+  func startPasswordReset(with resetFactor: Factor, reason: PasswordResetReason) {
+    passwordResetReason = reason
+    path.append(callerChoseNewPassword ? .factor(resetFactor, .firstFactor) : .newPassword(resetFactor: resetFactor, reason: reason))
+  }
+
   func rejectNewPassword(_ error: Error) {
     newPasswordError = error
-    if case .factor(let factor, _) = path.last, factor.isResetFactor {
-      path.removeLast()
+    guard case .factor(let resetFactor, _) = path.last, resetFactor.isResetFactor else { return }
+    path.removeLast()
+    if case .newPassword = path.last { return }
+    if let passwordResetReason {
+      path.append(.newPassword(resetFactor: resetFactor, reason: passwordResetReason))
     }
   }
 

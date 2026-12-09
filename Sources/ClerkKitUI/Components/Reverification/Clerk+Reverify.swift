@@ -105,10 +105,10 @@ public struct ReverificationCancelledError: Error, Equatable, Sendable {
 
 @MainActor
 struct Reverifier {
-  private let presentSheet: @MainActor (SessionVerification.Level, _ signOutOfOtherSessionsOnReset: Bool) async throws -> ReverificationResult
+  private let presentSheet: @MainActor (SessionVerification.Level, ReverificationResult.PasswordReset?) async throws -> ReverificationResult
   private let startingIdentity: @MainActor () -> ClerkSignedInIdentity?
   private let currentIdentity: @MainActor () -> ClerkSignedInIdentity?
-  private var signOutOfOtherSessionsOnReset = false
+  private var callerPasswordReset: ReverificationResult.PasswordReset?
 
   init(
     startingIdentity: (@MainActor () -> ClerkSignedInIdentity?)? = nil,
@@ -123,7 +123,7 @@ struct Reverifier {
   private init(
     startingIdentity: (@MainActor () -> ClerkSignedInIdentity?)?,
     currentIdentity: @escaping @MainActor () -> ClerkSignedInIdentity?,
-    presentSheet: @escaping @MainActor (SessionVerification.Level, Bool) async throws -> ReverificationResult
+    presentSheet: @escaping @MainActor (SessionVerification.Level, ReverificationResult.PasswordReset?) async throws -> ReverificationResult
   ) {
     self.startingIdentity = startingIdentity ?? currentIdentity
     self.currentIdentity = currentIdentity
@@ -134,27 +134,27 @@ struct Reverifier {
     self.init(
       startingIdentity: { clerk.signedInIdentity(adoptingStoredDeviceToken: false) },
       currentIdentity: { clerk.signedInIdentity(adoptingStoredDeviceToken: true) },
-      presentSheet: { level, signOutOfOtherSessionsOnReset in
+      presentSheet: { level, callerPasswordReset in
         guard clerk.session != nil else {
           throw ClerkClientError(message: "You need to be signed in to verify your identity.", localizationBundle: .module)
         }
         return try await presenter.present(
           level: level,
           clerk: clerk,
-          signOutOfOtherSessionsOnReset: signOutOfOtherSessionsOnReset
+          callerPasswordReset: callerPasswordReset
         )
       }
     )
   }
 
-  func signingOutOfOtherSessionsOnReset(_ signOut: Bool) -> Reverifier {
+  func resettingPassword(to callerPasswordReset: ReverificationResult.PasswordReset) -> Reverifier {
     var reverifier = self
-    reverifier.signOutOfOtherSessionsOnReset = signOut
+    reverifier.callerPasswordReset = callerPasswordReset
     return reverifier
   }
 
   private func present(_ level: SessionVerification.Level) async throws -> ReverificationResult {
-    try await presentSheet(level, signOutOfOtherSessionsOnReset)
+    try await presentSheet(level, callerPasswordReset)
   }
 
   func callAsFunction(_ reverification: ReverificationConfig) async throws -> ReverificationResult {
@@ -226,7 +226,7 @@ final class ReverificationPresenter {
     level: SessionVerification.Level,
     clerk: Clerk,
     identity: ClerkSignedInIdentity? = nil,
-    signOutOfOtherSessionsOnReset: Bool = false
+    callerPasswordReset: ReverificationResult.PasswordReset? = nil
   ) async throws -> ReverificationResult {
     let requestedIdentity = identity
     let startingIdentity = clerk.signedInIdentity(adoptingStoredDeviceToken: false)
@@ -250,7 +250,7 @@ final class ReverificationPresenter {
     let request = ReverificationRequest(
       level: level,
       identity: identity,
-      signOutOfOtherSessionsOnReset: signOutOfOtherSessionsOnReset
+      callerPasswordReset: callerPasswordReset
     )
     active = request
     let isShown = await display.show(request, clerk: clerk) { [weak self] in
@@ -296,7 +296,7 @@ final class ReverificationPresenter {
 final class ReverificationRequest {
   let level: SessionVerification.Level
   let identity: ClerkSignedInIdentity?
-  let signOutOfOtherSessionsOnReset: Bool
+  let callerPasswordReset: ReverificationResult.PasswordReset?
   private var continuations: [CheckedContinuation<ReverificationResult, Error>] = []
   private var outcome: Result<ReverificationResult, Error>?
   private var completion: ReverificationResult?
@@ -309,11 +309,11 @@ final class ReverificationRequest {
   init(
     level: SessionVerification.Level,
     identity: ClerkSignedInIdentity? = nil,
-    signOutOfOtherSessionsOnReset: Bool = false
+    callerPasswordReset: ReverificationResult.PasswordReset? = nil
   ) {
     self.level = level
     self.identity = identity
-    self.signOutOfOtherSessionsOnReset = signOutOfOtherSessionsOnReset
+    self.callerPasswordReset = callerPasswordReset
   }
 
   @discardableResult
@@ -385,7 +385,7 @@ struct PresentedReverificationView: View {
   var body: some View {
     ReverificationView(
       level: request.level,
-      signOutOfOtherSessions: request.signOutOfOtherSessionsOnReset
+      callerPasswordReset: request.callerPasswordReset
     ) { verifiedSessionId, result in
       request.markComplete(verifiedSessionId: verifiedSessionId, result: result)
     }

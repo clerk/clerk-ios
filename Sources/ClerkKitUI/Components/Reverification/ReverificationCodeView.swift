@@ -34,7 +34,7 @@ struct ReverificationCodeView: View {
     ScrollView {
       VStack(spacing: 0) {
         VStack(spacing: 8) {
-          HeaderView(style: .title, text: "Verification required")
+          HeaderView(style: .title, text: title)
           HeaderView(style: .subtitle, text: subtitle)
 
           if let identifier = factor.safeIdentifier {
@@ -90,8 +90,27 @@ struct ReverificationCodeView: View {
     }
   }
 
+  private var savesCallersNewPassword: Bool {
+    isPasswordReset && flow.callerChoseNewPassword
+  }
+
+  private var title: LocalizedStringKey {
+    switch factor.strategy {
+    case .resetPasswordEmailCode where savesCallersNewPassword:
+      "Check your email"
+    case .resetPasswordPhoneCode where savesCallersNewPassword:
+      "Check your phone"
+    default:
+      "Verification required"
+    }
+  }
+
   private var subtitle: LocalizedStringKey {
     switch factor.strategy {
+    case .resetPasswordEmailCode where savesCallersNewPassword:
+      "Enter the code sent to your email to save your new password"
+    case .resetPasswordPhoneCode where savesCallersNewPassword:
+      "Enter the code sent to your phone to save your new password"
     case .emailCode, .resetPasswordEmailCode:
       "Enter the code sent to your email to continue"
     case .phoneCode, .resetPasswordPhoneCode:

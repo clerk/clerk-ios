@@ -10570,6 +10570,106 @@
         }
       }
     },
+    "Enter the code sent to your email to save your new password" : {
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "أدخل الرمز المرسل إلى بريدك الإلكتروني لحفظ كلمة المرور الجديدة"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Geben Sie den an Ihre E-Mail-Adresse gesendeten Code ein, um Ihr neues Passwort zu speichern"
+          }
+        },
+        "el" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Εισαγάγετε τον κωδικό που στάλθηκε στο email σας για να αποθηκεύσετε τον νέο κωδικό πρόσβασης"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Introduce el código enviado a tu correo electrónico para guardar tu nueva contraseña"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Entrez le code envoyé à votre adresse e-mail pour enregistrer votre nouveau mot de passe"
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "अपना नया पासवर्ड सहेजने के लिए अपने ईमेल पर भेजा गया कोड दर्ज करें"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Inserisci il codice inviato alla tua email per salvare la nuova password"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "新しいパスワードを保存するには、メールに送信されたコードを入力してください"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "새 비밀번호를 저장하려면 이메일로 전송된 코드를 입력하세요"
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Wprowadź kod wysłany na Twój adres e-mail, aby zapisać nowe hasło"
+          }
+        },
+        "pt" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Digite o código enviado para seu e-mail para salvar sua nova senha"
+          }
+        },
+        "ro" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Introdu codul trimis pe emailul tău pentru a salva parola nouă"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Введите код, отправленный на вашу электронную почту, чтобы сохранить новый пароль"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Yeni parolanızı kaydetmek için e-postanıza gönderilen kodu girin"
+          }
+        },
+        "uk" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Введіть код, надісланий на вашу електронну пошту, щоб зберегти новий пароль"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "输入发送到您邮箱的验证码以保存新密码"
+          }
+        }
+      }
+    },
     "Enter the code sent to your phone to continue" : {
       "localizations" : {
         "ar" : {
@@ -10666,6 +10766,106 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "输入发送到您手机的验证码以继续"
+          }
+        }
+      }
+    },
+    "Enter the code sent to your phone to save your new password" : {
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "أدخل الرمز المرسل إلى هاتفك لحفظ كلمة المرور الجديدة"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Geben Sie den an Ihr Telefon gesendeten Code ein, um Ihr neues Passwort zu speichern"
+          }
+        },
+        "el" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Εισαγάγετε τον κωδικό που στάλθηκε στο τηλέφωνό σας για να αποθηκεύσετε τον νέο κωδικό πρόσβασης"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Introduce el código enviado a tu teléfono para guardar tu nueva contraseña"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Entrez le code envoyé à votre téléphone pour enregistrer votre nouveau mot de passe"
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "अपना नया पासवर्ड सहेजने के लिए अपने फ़ोन पर भेजा गया कोड दर्ज करें"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Inserisci il codice inviato al tuo telefono per salvare la nuova password"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "新しいパスワードを保存するには、電話に送信されたコードを入力してください"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "새 비밀번호를 저장하려면 휴대폰으로 전송된 코드를 입력하세요"
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Wprowadź kod wysłany na Twój telefon, aby zapisać nowe hasło"
+          }
+        },
+        "pt" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Digite o código enviado para seu telefone para salvar sua nova senha"
+          }
+        },
+        "ro" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Introdu codul trimis pe telefonul tău pentru a salva parola nouă"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Введите код, отправленный на ваш телефон, чтобы сохранить новый пароль"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Yeni parolanızı kaydetmek için telefonunuza gönderilen kodu girin"
+          }
+        },
+        "uk" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Введіть код, надісланий на ваш телефон, щоб зберегти новий пароль"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "输入发送到您手机的验证码以保存新密码"
           }
         }
       }
@@ -32860,6 +33060,206 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "在将此电子邮箱地址添加到您的账户之前，您需要先进行验证。"
+          }
+        }
+      }
+    },
+    "Your current password can't be used anymore. Confirm it's you to save your new password." : {
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "لم يعد بالإمكان استخدام كلمة المرور الحالية الخاصة بك. أكّد هويتك لحفظ كلمة المرور الجديدة."
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ihr aktuelles Passwort kann nicht mehr verwendet werden. Bestätigen Sie, dass Sie es sind, um Ihr neues Passwort zu speichern."
+          }
+        },
+        "el" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ο τρέχων κωδικός πρόσβασής σας δεν μπορεί πλέον να χρησιμοποιηθεί. Επιβεβαιώστε ότι είστε εσείς για να αποθηκεύσετε τον νέο κωδικό πρόσβασης."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tu contraseña actual ya no se puede usar. Confirma que eres tú para guardar tu nueva contraseña."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Votre mot de passe actuel ne peut plus être utilisé. Confirmez qu'il s'agit bien de vous pour enregistrer votre nouveau mot de passe."
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "आपका मौजूदा पासवर्ड अब इस्तेमाल नहीं किया जा सकता। अपना नया पासवर्ड सहेजने के लिए पुष्टि करें कि यह आप ही हैं।"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "La tua password attuale non può più essere usata. Conferma la tua identità per salvare la nuova password."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "現在のパスワードは使用できなくなりました。新しいパスワードを保存するには、ご本人であることを確認してください。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "현재 비밀번호를 더 이상 사용할 수 없습니다. 새 비밀번호를 저장하려면 본인임을 확인하세요."
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Twojego obecnego hasła nie można już używać. Potwierdź swoją tożsamość, aby zapisać nowe hasło."
+          }
+        },
+        "pt" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sua senha atual não pode mais ser usada. Confirme que é você para salvar sua nova senha."
+          }
+        },
+        "ro" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Parola ta actuală nu mai poate fi folosită. Confirmă că ești tu pentru a salva parola nouă."
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ваш текущий пароль больше нельзя использовать. Подтвердите свою личность, чтобы сохранить новый пароль."
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mevcut parolanız artık kullanılamaz. Yeni parolanızı kaydetmek için kimliğinizi doğrulayın."
+          }
+        },
+        "uk" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ваш поточний пароль більше не можна використовувати. Підтвердьте свою особу, щоб зберегти новий пароль."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "您当前的密码已无法再使用。请确认是您本人以保存新密码。"
+          }
+        }
+      }
+    },
+    "Your current password was found in a data breach. Confirm it's you to save your new password." : {
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "تم العثور على كلمة المرور الحالية الخاصة بك في عملية تسريب بيانات. أكّد هويتك لحفظ كلمة المرور الجديدة."
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ihr aktuelles Passwort wurde in einem Datenleck gefunden. Bestätigen Sie, dass Sie es sind, um Ihr neues Passwort zu speichern."
+          }
+        },
+        "el" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ο τρέχων κωδικός πρόσβασής σας εντοπίστηκε σε διαρροή δεδομένων. Επιβεβαιώστε ότι είστε εσείς για να αποθηκεύσετε τον νέο κωδικό πρόσβασης."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tu contraseña actual apareció en una filtración de datos. Confirma que eres tú para guardar tu nueva contraseña."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Votre mot de passe actuel a été trouvé dans une fuite de données. Confirmez qu'il s'agit bien de vous pour enregistrer votre nouveau mot de passe."
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "आपका मौजूदा पासवर्ड एक डेटा उल्लंघन में पाया गया। अपना नया पासवर्ड सहेजने के लिए पुष्टि करें कि यह आप ही हैं।"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "La tua password attuale è stata trovata in una violazione di dati. Conferma la tua identità per salvare la nuova password."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "現在のパスワードがデータ侵害で見つかりました。新しいパスワードを保存するには、ご本人であることを確認してください。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "현재 비밀번호가 데이터 유출에서 발견되었습니다. 새 비밀번호를 저장하려면 본인임을 확인하세요."
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Twoje obecne hasło zostało znalezione w wycieku danych. Potwierdź swoją tożsamość, aby zapisać nowe hasło."
+          }
+        },
+        "pt" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sua senha atual foi encontrada em um vazamento de dados. Confirme que é você para salvar sua nova senha."
+          }
+        },
+        "ro" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Parola ta actuală a fost găsită într-o breșă de date. Confirmă că ești tu pentru a salva parola nouă."
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ваш текущий пароль обнаружен в утечке данных. Подтвердите свою личность, чтобы сохранить новый пароль."
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mevcut parolanız bir veri ihlalinde bulundu. Yeni parolanızı kaydetmek için kimliğinizi doğrulayın."
+          }
+        },
+        "uk" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ваш поточний пароль виявлено у витоку даних. Підтвердьте свою особу, щоб зберегти новий пароль."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "您当前的密码出现在数据泄露中。请确认是您本人以保存新密码。"
           }
         }
       }

@@ -244,7 +244,9 @@ extension UserProfileChangePasswordView {
     of user: User,
     reverify: Reverifier
   ) async throws -> User {
-    let reverify = reverify.signingOutOfOtherSessionsOnReset(params.signOutOfOtherSessions)
+    let reverify = reverify.resettingPassword(
+      to: .init(newPassword: params.newPassword, signOutOfOtherSessions: params.signOutOfOtherSessions)
+    )
     return try await reverify { reverification in
       if reverification?.passwordReset != nil {
         return await (try? user.reload()) ?? user

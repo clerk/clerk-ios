@@ -13,6 +13,7 @@ struct ReverificationFlowTests {
   private let biometric = Factor(strategy: .biometricCredential)
   private let totp = Factor(strategy: .totp)
   private let backupCode = Factor(strategy: .backupCode)
+  private let resetEmail = Factor(strategy: .resetPasswordEmailCode, emailAddressId: "idn_email", safeIdentifier: "sam@clerk.dev")
 
   init() {
     configureClerkForTesting()
@@ -267,13 +268,58 @@ struct ReverificationFlowTests {
   }
 
   @Test
-  func aResetKeepsTheSignOutChoiceTheSheetStartedWith() async {
-    let flow = ReverificationFlow(level: .firstFactor, signOutOfOtherSessions: true)
-    flow.newPassword = "new-password"
+  func aResetSavesThePasswordAndSignOutChoiceTheCallerPassed() async {
+    let flow = ReverificationFlow(
+      level: .firstFactor,
+      callerPasswordReset: .init(newPassword: "form-password", signOutOfOtherSessions: true)
+    )
 
     await flow.handle(verification(.complete), afterResettingPassword: true)
 
-    #expect(flow.passwordReset == .init(newPassword: "new-password", signOutOfOtherSessions: true))
+    #expect(flow.passwordReset == .init(newPassword: "form-password", signOutOfOtherSessions: true))
+  }
+
+  @Test
+  func startingAResetAsksForTheNewPasswordWhenTheCallerPassedNone() {
+    let flow = ReverificationFlow(level: .firstFactor)
+
+    flow.startPasswordReset(with: resetEmail, reason: .compromised)
+
+    #expect(flow.path == [.newPassword(resetFactor: resetEmail, reason: .compromised)])
+  }
+
+  @Test
+  func startingAResetWithTheCallersPasswordGoesStraightToTheCode() {
+    let flow = ReverificationFlow(
+      level: .firstFactor,
+      callerPasswordReset: .init(newPassword: "form-password", signOutOfOtherSessions: false)
+    )
+
+    flow.startPasswordReset(with: resetEmail, reason: .pwned)
+
+    #expect(flow.path == [.factor(resetEmail, .firstFactor)])
+    #expect(flow.newPassword == "form-password")
+    #expect(flow.confirmNewPassword == "form-password")
+  }
+
+  @Test
+  func aRejectedCallerPasswordAsksForANewOneOnce() {
+    let flow = ReverificationFlow(
+      level: .firstFactor,
+      callerPasswordReset: .init(newPassword: "form-password", signOutOfOtherSessions: true)
+    )
+    flow.startPasswordReset(with: resetEmail, reason: .pwned)
+
+    flow.rejectNewPassword(ClerkAPIError(code: "form_password_pwned"))
+
+    #expect(flow.path == [.newPassword(resetFactor: resetEmail, reason: .pwned)])
+    #expect(flow.newPassword == "form-password")
+
+    flow.path.append(.factor(resetEmail, .firstFactor))
+    flow.rejectNewPassword(ClerkAPIError(code: "form_password_length_too_short"))
+
+    #expect(flow.path == [.newPassword(resetFactor: resetEmail, reason: .pwned)])
+    #expect((flow.newPasswordError as? ClerkAPIError)?.code == "form_password_length_too_short")
   }
 
   @Test

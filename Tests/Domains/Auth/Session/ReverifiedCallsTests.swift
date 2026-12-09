@@ -229,7 +229,7 @@ struct ReverifiedCallsTests {
   }
 
   @Test(arguments: [true, false])
-  func changingThePasswordStartsTheSheetsSignOutSwitchAtTheFormsChoice(signOut: Bool) async throws {
+  func changingThePasswordPassesTheFormsNewPasswordAndSignOutChoiceToTheSheet(signOut: Bool) async throws {
     let display = AnsweringSheetDisplay(answer: .verify)
     transport.requireReverificationOnce(
       UserAPI.updatePassword(params: .init(newPassword: "", signOutOfOtherSessions: false)),
@@ -243,11 +243,11 @@ struct ReverifiedCallsTests {
       reverify: reverifier(display)
     )
 
-    #expect(display.signOutChoices == [signOut])
+    #expect(display.callerPasswordResets == [.init(newPassword: "new-password", signOutOfOtherSessions: signOut)])
   }
 
   @Test
-  func otherGatedCallsStartTheSheetsSignOutSwitchOff() async throws {
+  func otherGatedCallsPassNoNewPasswordToTheSheet() async throws {
     let display = AnsweringSheetDisplay(answer: .verify)
     transport.requireReverificationOnce(
       UserAPI.updatePassword(params: .init(newPassword: "", signOutOfOtherSessions: false)),
@@ -259,7 +259,7 @@ struct ReverifiedCallsTests {
       try await User.mock.updatePassword(.init(newPassword: "new-password", signOutOfOtherSessions: true))
     }
 
-    #expect(display.signOutChoices == [false])
+    #expect(display.callerPasswordResets == [nil])
   }
 
   @Test
@@ -584,7 +584,7 @@ private final class AnsweringSheetDisplay: ReverificationSheetDisplay {
   private let result: ReverificationResult
   private let whileShown: @MainActor () -> Void
   private(set) var levels: [SessionVerification.Level] = []
-  private(set) var signOutChoices: [Bool] = []
+  private(set) var callerPasswordResets: [ReverificationResult.PasswordReset?] = []
 
   init(
     answer: Answer,
@@ -602,7 +602,7 @@ private final class AnsweringSheetDisplay: ReverificationSheetDisplay {
     onDismiss: @escaping @MainActor () -> Void
   ) async -> Bool {
     levels.append(request.level)
-    signOutChoices.append(request.signOutOfOtherSessionsOnReset)
+    callerPasswordResets.append(request.callerPasswordReset)
     whileShown()
     if answer == .verify {
       request.markComplete(verifiedSessionId: clerk.session?.id, result: result)
