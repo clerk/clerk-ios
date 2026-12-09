@@ -228,7 +228,7 @@ struct SessionTaskMfaSmsChooseNumberView: View {
   }
 
   static func chooserPresentsAddPhoneError(
-    _ error: any Error,
+    _ error: Error,
     hasAvailablePhoneNumbers: Bool,
     isReservingForSecondFactor: Bool
   ) -> Bool {

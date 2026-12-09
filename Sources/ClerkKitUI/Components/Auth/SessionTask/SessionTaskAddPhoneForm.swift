@@ -17,7 +17,7 @@ struct SessionTaskAddPhoneForm: View {
   @FocusState private var isFocused: Bool
 
   var onBeginSubmit: (() -> Void)?
-  var onError: ((any Error) -> Void)?
+  var onError: ((Error) -> Void)?
   let token: AuthFlowPresentationToken
   let onPhoneNumberCreated: (PhoneNumber) async throws -> Void
 
