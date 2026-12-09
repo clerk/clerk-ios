@@ -1,4 +1,4 @@
-@testable import ClerkKit
+@_spi(FrameworkIntegration) @testable import ClerkKit
 import ConcurrencyExtras
 import Foundation
 import Testing
@@ -765,9 +765,13 @@ struct SignInTests {
     #expect(PKCE.challenge(for: pendingFlow.codeVerifier) == server.keptChallenge)
   }
 
-  @Test
-  func sendEmailLinkWaitingForAnEarlierSendIsDroppedByAKeychainClear() async throws {
+  @Test(arguments: [false, true])
+  func sendEmailLinkWaitingForAnEarlierSendIsDroppedByAKeychainClear(signedIn: Bool) async throws {
     let store = useKeychain(InMemoryKeychain())
+    Clerk.shared.client = nil
+    if signedIn {
+      try Clerk.shared.seedIdentity(deviceToken: "token", client: .mock)
+    }
     let server = EmailLinkPrepareServer()
     let signIn = emailLinkSignIn()
     transport.stubSignInPrepareFirstFactor { _, body in
@@ -789,6 +793,36 @@ struct SignInTests {
     }
     #expect(server.receivedChallenges.count == 1)
     #expect(try store.load() == nil)
+  }
+
+  @Test
+  func sendEmailLinkWaitingForAnEarlierSendStillRunsAfterTheDeviceTokenRotates() async throws {
+    let store = useKeychain(InMemoryKeychain())
+    Clerk.shared.client = nil
+    try Clerk.shared.seedIdentity(deviceToken: "old-token", client: .mock)
+    let server = EmailLinkPrepareServer()
+    let signIn = emailLinkSignIn()
+    transport.stubSignInPrepareFirstFactor { _, body in
+      await server.prepare(body)
+      return signIn
+    }
+
+    let firstSend = Task { try await signIn.sendEmailLink() }
+    #expect(await server.waitForPrepares(1))
+    let queuedSend = Task { try await signIn.sendEmailLink() }
+    try await Task.sleep(for: .milliseconds(50))
+
+    let generationBeforeRotation = Clerk.shared.clientResponseGeneration
+    #expect(try await Clerk.shared.setDeviceToken("new-token", expected: "old-token"))
+    #expect(Clerk.shared.clientResponseGeneration != generationBeforeRotation)
+    #expect(Clerk.shared.client?.id == Client.mock.id)
+    server.releaseFirstPrepare()
+    _ = try await firstSend.value
+    _ = try await queuedSend.value
+
+    #expect(server.receivedChallenges.count == 2)
+    let pendingFlow = try #require(try store.load())
+    #expect(PKCE.challenge(for: pendingFlow.codeVerifier) == server.keptChallenge)
   }
 
   @Test
