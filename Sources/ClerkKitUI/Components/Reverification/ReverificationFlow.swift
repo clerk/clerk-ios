@@ -63,9 +63,11 @@ final class ReverificationFlow {
   var confirmNewPassword = ""
   var signOutOfOtherSessions = false
   var newPasswordError: Error?
+  private(set) var passwordReset: ReverificationResult.PasswordReset?
 
-  init(level: SessionVerification.Level) {
+  init(level: SessionVerification.Level, signOutOfOtherSessions: Bool = false) {
     self.level = level
+    self.signOutOfOtherSessions = signOutOfOtherSessions
   }
 
   func start(session: Session?, hasLocalBiometricCredential: Bool) async {
@@ -147,6 +149,13 @@ final class ReverificationFlow {
     let factors = verification?.supportedFirstFactors ?? []
     return factors.first { $0.strategy == .resetPasswordEmailCode }
       ?? factors.first { $0.strategy == .resetPasswordPhoneCode }
+  }
+
+  func handle(_ verification: SessionVerification, afterResettingPassword: Bool) async {
+    if afterResettingPassword {
+      passwordReset = .init(newPassword: newPassword, signOutOfOtherSessions: signOutOfOtherSessions)
+    }
+    await handle(verification)
   }
 
   func rejectNewPassword(_ error: Error) {

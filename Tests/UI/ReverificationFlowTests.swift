@@ -241,6 +241,52 @@ struct ReverificationFlowTests {
     #expect((flow.newPasswordError as? ClerkAPIError)?.code == "form_password_length_too_short")
   }
 
+  @Test
+  func aResetPasswordCodeThatCompletesTheVerificationRecordsTheReset() async {
+    let flow = ReverificationFlow(level: .firstFactor)
+    flow.newPassword = "new-password"
+    flow.signOutOfOtherSessions = true
+
+    await flow.handle(verification(.complete), afterResettingPassword: true)
+
+    #expect(flow.isComplete)
+    #expect(flow.passwordReset == .init(newPassword: "new-password", signOutOfOtherSessions: true))
+  }
+
+  @Test
+  func aResetBeforeTheSecondFactorIsKeptAfterTheSecondFactorCompletes() async {
+    Clerk.shared.environment = .mock
+    let flow = ReverificationFlow(level: .multiFactor)
+    flow.newPassword = "new-password"
+    await flow.handle(verification(.needsSecondFactor, second: [totp]), afterResettingPassword: true)
+
+    await flow.handle(verification(.complete), afterResettingPassword: false)
+
+    #expect(flow.isComplete)
+    #expect(flow.passwordReset == .init(newPassword: "new-password", signOutOfOtherSessions: false))
+  }
+
+  @Test
+  func aResetKeepsTheSignOutChoiceTheSheetStartedWith() async {
+    let flow = ReverificationFlow(level: .firstFactor, signOutOfOtherSessions: true)
+    flow.newPassword = "new-password"
+
+    await flow.handle(verification(.complete), afterResettingPassword: true)
+
+    #expect(flow.passwordReset == .init(newPassword: "new-password", signOutOfOtherSessions: true))
+  }
+
+  @Test
+  func anotherFactorRecordsNoReset() async {
+    let flow = ReverificationFlow(level: .firstFactor)
+    flow.newPassword = "typed-but-not-sent"
+
+    await flow.handle(verification(.complete))
+
+    #expect(flow.isComplete)
+    #expect(flow.passwordReset == nil)
+  }
+
   private func verification(
     _ status: SessionVerification.Status,
     first: [Factor] = [],

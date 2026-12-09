@@ -179,6 +179,113 @@ struct ReverifiedCallsTests {
     #expect(attempts.count == 1)
   }
 
+  // MARK: - Change password
+
+  @Test
+  func changingThePasswordSendsTheFormsPasswordsAgainAfterReverifying() async throws {
+    let display = AnsweringSheetDisplay(answer: .verify)
+    let sentCurrentPasswords = Recorded<String?>()
+    transport.stub(UserAPI.updatePassword(params: .init(newPassword: "", signOutOfOtherSessions: false))) { [attempts] call in
+      attempts.count += 1
+      sentCurrentPasswords.values.append(call.body?["current_password"]?.stringValue)
+      if attempts.count == 1 { throw ClerkAPIError.reverificationRequired }
+      return ClientResponse(response: User.mock, client: nil)
+    }
+
+    try await UserProfileChangePasswordView.updatePassword(
+      .init(currentPassword: "old-password", newPassword: "new-password", signOutOfOtherSessions: false),
+      of: .mock,
+      reverify: reverifier(display)
+    )
+
+    #expect(sentCurrentPasswords.values == ["old-password", "old-password"])
+  }
+
+  @Test
+  func changingThePasswordReloadsTheUserInsteadOfSendingItAgainAfterAResetInTheSheet() async throws {
+    let display = AnsweringSheetDisplay(
+      answer: .verify,
+      result: ReverificationResult(passwordReset: .init(newPassword: "reset-password", signOutOfOtherSessions: true))
+    )
+    transport.requireReverificationOnce(
+      UserAPI.updatePassword(params: .init(newPassword: "", signOutOfOtherSessions: false)),
+      then: ClientResponse(response: User.mock, client: nil),
+      attempts: attempts
+    )
+    let reloads = Attempts()
+    transport.stub(UserAPI.reload()) { [reloads] _ in
+      reloads.count += 1
+      return ClientResponse(response: User.mock, client: nil)
+    }
+
+    try await UserProfileChangePasswordView.updatePassword(
+      .init(currentPassword: "old-password", newPassword: "new-password", signOutOfOtherSessions: false),
+      of: .mock,
+      reverify: reverifier(display)
+    )
+
+    #expect(attempts.count == 1)
+    #expect(reloads.count == 1)
+  }
+
+  @Test(arguments: [true, false])
+  func changingThePasswordStartsTheSheetsSignOutSwitchAtTheFormsChoice(signOut: Bool) async throws {
+    let display = AnsweringSheetDisplay(answer: .verify)
+    transport.requireReverificationOnce(
+      UserAPI.updatePassword(params: .init(newPassword: "", signOutOfOtherSessions: false)),
+      then: ClientResponse(response: User.mock, client: nil),
+      attempts: attempts
+    )
+
+    try await UserProfileChangePasswordView.updatePassword(
+      .init(currentPassword: "old-password", newPassword: "new-password", signOutOfOtherSessions: signOut),
+      of: .mock,
+      reverify: reverifier(display)
+    )
+
+    #expect(display.signOutChoices == [signOut])
+  }
+
+  @Test
+  func otherGatedCallsStartTheSheetsSignOutSwitchOff() async throws {
+    let display = AnsweringSheetDisplay(answer: .verify)
+    transport.requireReverificationOnce(
+      UserAPI.updatePassword(params: .init(newPassword: "", signOutOfOtherSessions: false)),
+      then: ClientResponse(response: User.mock, client: nil),
+      attempts: attempts
+    )
+
+    try await reverify(display) {
+      try await User.mock.updatePassword(.init(newPassword: "new-password", signOutOfOtherSessions: true))
+    }
+
+    #expect(display.signOutChoices == [false])
+  }
+
+  @Test
+  func changingThePasswordStillSucceedsWhenTheReloadAfterAResetFails() async throws {
+    let display = AnsweringSheetDisplay(
+      answer: .verify,
+      result: ReverificationResult(passwordReset: .init(newPassword: "reset-password", signOutOfOtherSessions: false))
+    )
+    transport.requireReverificationOnce(
+      UserAPI.updatePassword(params: .init(newPassword: "", signOutOfOtherSessions: false)),
+      then: ClientResponse(response: User.mock, client: nil),
+      attempts: attempts
+    )
+    transport.stub(UserAPI.reload()) { _ in
+      throw URLError(.notConnectedToInternet)
+    }
+
+    try await UserProfileChangePasswordView.updatePassword(
+      .init(currentPassword: "old-password", newPassword: "new-password", signOutOfOtherSessions: false),
+      of: .mock,
+      reverify: reverifier(display)
+    )
+
+    #expect(attempts.count == 1)
+  }
+
   // MARK: - Session tasks
 
   @Test(arguments: [true, false])
@@ -474,11 +581,18 @@ private final class AnsweringSheetDisplay: ReverificationSheetDisplay {
   }
 
   private let answer: Answer
+  private let result: ReverificationResult
   private let whileShown: @MainActor () -> Void
   private(set) var levels: [SessionVerification.Level] = []
+  private(set) var signOutChoices: [Bool] = []
 
-  init(answer: Answer, whileShown: @escaping @MainActor () -> Void = {}) {
+  init(
+    answer: Answer,
+    result: ReverificationResult = ReverificationResult(),
+    whileShown: @escaping @MainActor () -> Void = {}
+  ) {
     self.answer = answer
+    self.result = result
     self.whileShown = whileShown
   }
 
@@ -488,9 +602,10 @@ private final class AnsweringSheetDisplay: ReverificationSheetDisplay {
     onDismiss: @escaping @MainActor () -> Void
   ) async -> Bool {
     levels.append(request.level)
+    signOutChoices.append(request.signOutOfOtherSessionsOnReset)
     whileShown()
     if answer == .verify {
-      request.markComplete(verifiedSessionId: clerk.session?.id)
+      request.markComplete(verifiedSessionId: clerk.session?.id, result: result)
     }
     onDismiss()
     return true

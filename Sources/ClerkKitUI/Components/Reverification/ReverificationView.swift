@@ -17,13 +17,14 @@ struct ReverificationView: View {
   @State private var codeLimiter = CodeLimiter()
   @State private var failure: Error?
 
-  private let onComplete: @MainActor (_ verifiedSessionId: String?) -> Void
+  private let onComplete: @MainActor (_ verifiedSessionId: String?, ReverificationResult) -> Void
 
   init(
     level: SessionVerification.Level = .secondFactor,
-    onComplete: @escaping @MainActor (_ verifiedSessionId: String?) -> Void = { _ in }
+    signOutOfOtherSessions: Bool = false,
+    onComplete: @escaping @MainActor (_ verifiedSessionId: String?, ReverificationResult) -> Void = { _, _ in }
   ) {
-    _flow = State(initialValue: ReverificationFlow(level: level))
+    _flow = State(initialValue: ReverificationFlow(level: level, signOutOfOtherSessions: signOutOfOtherSessions))
     self.onComplete = onComplete
   }
 
@@ -62,7 +63,7 @@ struct ReverificationView: View {
     }
     .onChange(of: flow.isComplete) { _, isComplete in
       guard isComplete else { return }
-      onComplete(flow.session?.id)
+      onComplete(flow.session?.id, ReverificationResult(passwordReset: flow.passwordReset))
       dismiss()
     }
     .onChange(of: flow.failure != nil) { _, failed in

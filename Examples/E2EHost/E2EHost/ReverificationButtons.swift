@@ -32,6 +32,11 @@ struct ReverificationButtons: View {
       }
       .accessibilityIdentifier(E2EIdentifiers.Home.protectedAction)
 
+      Button("Require 1FA") {
+        Task { await requireRecentFirstFactor() }
+      }
+      .accessibilityIdentifier(E2EIdentifiers.Home.requireRecentFirstFactor)
+
       Button("Protected action in a sheet") {
         result = nil
         protectedActionSheetIsPresented = true
@@ -71,18 +76,36 @@ struct ReverificationButtons: View {
     result = nil
     var asked = false
     do {
-      try await clerk.reverify {
+      let reverification = try await clerk.reverifyPassingResult { reverification in
         guard asked else {
           asked = true
           throw ReverificationRequiredError(reverification: .custom(level: level, afterMinutes: 1))
         }
+        return reverification
       }
-      result = "Reverified"
+      result = Self.describe(reverification)
     } catch is ReverificationCancelledError {
       result = "Reverification cancelled"
     } catch {
       result = error.localizedDescription
     }
+  }
+
+  /// Asks for the protected action's requirement, as an app does before an action its backend
+  /// protects.
+  private func requireRecentFirstFactor() async {
+    result = nil
+    do {
+      result = try await Self.describe(clerk.reverify(Self.protectedActionRequirement))
+    } catch is ReverificationCancelledError {
+      result = "Reverification cancelled"
+    } catch {
+      result = error.localizedDescription
+    }
+  }
+
+  private static func describe(_ reverification: ReverificationResult?) -> String {
+    reverification?.passwordReset == nil ? "Reverified" : "Reverified with a new password"
   }
 
   private func runProtectedAction() async {

@@ -229,12 +229,27 @@ extension UserProfileChangePasswordView {
         newPassword: newPassword,
         signOutOfOtherSessions: signOutOfOtherSessions
       )
-      try await clerk.reverify { try await user.updatePassword(params) }
+      try await Self.updatePassword(params, of: user, reverify: Reverifier(clerk: clerk))
       dismiss()
     } catch {
       if error.isUserCancelledError { return }
       self.error = error
       ClerkLogger.error("Failed to reset password", error: error)
+    }
+  }
+
+  @discardableResult
+  static func updatePassword(
+    _ params: User.UpdatePasswordParams,
+    of user: User,
+    reverify: Reverifier
+  ) async throws -> User {
+    let reverify = reverify.signingOutOfOtherSessionsOnReset(params.signOutOfOtherSessions)
+    return try await reverify { reverification in
+      if reverification?.passwordReset != nil {
+        return await (try? user.reload()) ?? user
+      }
+      return try await user.updatePassword(params)
     }
   }
 }

@@ -24,6 +24,7 @@ enum E2EIdentifiers {
     static let reverifySecondFactor = "e2e.home.reverify.secondFactor"
     static let reverifyMultiFactor = "e2e.home.reverify.multiFactor"
     static let protectedAction = "e2e.home.protectedAction"
+    static let requireRecentFirstFactor = "e2e.home.requireRecentFirstFactor"
     static let reverificationResult = "e2e.home.reverificationResult"
     static let protectedActionSheet = "e2e.home.protectedActionSheet"
   }
