@@ -125,6 +125,24 @@ struct MagicLinkCallback: Equatable {
   static let requiredParams = Set(Param.allCases.map(\.rawValue))
 }
 
+@MainActor
+struct MagicLinkSendOrigin {
+  let store: MagicLinkStore
+  let transport: any APITransport
+  private let runtime: ClerkRuntimeScope
+
+  init() throws {
+    runtime = Clerk.shared.runtimeScope
+    let clerk = try runtime.requireCurrentClerk()
+    store = clerk.dependencies.magicLinkStore
+    transport = clerk.dependencies.transport
+  }
+
+  func ensureStillCurrent() throws {
+    _ = try runtime.requireCurrentClerk()
+  }
+}
+
 final class MagicLinkStore {
   private let keychain: any KeychainStorage
   private let ttl: TimeInterval = 10 * 60
@@ -164,10 +182,12 @@ final class MagicLinkStore {
     flowId: String,
     codeVerifier: String,
     authFlowOwnerId: UUID?,
+    ensureStillCurrent: @MainActor () throws -> Void,
     responseKeptEarlierChallenge: (Response) -> Bool = { _ in false },
     prepare: @MainActor () async throws -> Response
   ) async throws -> Response {
     try await replacements.run {
+      try ensureStillCurrent()
       let earlierFlow = try load()
       let earlierOwnerId = earlierFlow.flatMap(self.authFlowOwnerId(for:))
       try save(kind: kind, flowId: flowId, codeVerifier: codeVerifier, authFlowOwnerId: authFlowOwnerId)
