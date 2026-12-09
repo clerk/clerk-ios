@@ -765,6 +765,32 @@ struct SignInTests {
   }
 
   @Test
+  func sendEmailLinkWaitingForAnEarlierSendIsDroppedByAKeychainClear() async throws {
+    let store = useKeychain(InMemoryKeychain())
+    let server = EmailLinkPrepareServer()
+    let signIn = emailLinkSignIn()
+    transport.stubSignInPrepareFirstFactor { _, body in
+      await server.prepare(body)
+      return signIn
+    }
+
+    let firstSend = Task { try await signIn.sendEmailLink() }
+    #expect(await server.waitForPrepares(1))
+    let queuedSend = Task { try await signIn.sendEmailLink() }
+    try await Task.sleep(for: .milliseconds(50))
+
+    try await Clerk.clearAllKeychainItemsAndWait()
+    server.releaseFirstPrepare()
+    _ = try await firstSend.value
+
+    await #expect(throws: CancellationError.self) {
+      try await queuedSend.value
+    }
+    #expect(server.receivedChallenges.count == 1)
+    #expect(try store.load() == nil)
+  }
+
+  @Test
   func sendEmailLinkThrowsServerRejectionAndDropsNewFlowWhenRestoringEarlierFlowFails() async throws {
     let store = useKeychain(SetFailingAfterWritesKeychain(allowedWrites: 2))
     try store.save(kind: .signIn, flowId: "sign_in_123", codeVerifier: "earlier_verifier", authFlowOwnerId: UUID())

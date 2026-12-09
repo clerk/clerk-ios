@@ -130,16 +130,21 @@ struct MagicLinkSendOrigin {
   let store: MagicLinkStore
   let transport: any APITransport
   private let runtime: ClerkRuntimeScope
+  private let clientResponseGeneration: ClientResponseGeneration
 
   init() throws {
     runtime = Clerk.shared.runtimeScope
     let clerk = try runtime.requireCurrentClerk()
     store = clerk.dependencies.magicLinkStore
     transport = clerk.dependencies.transport
+    clientResponseGeneration = clerk.clientResponseGeneration
   }
 
   func ensureStillCurrent() throws {
-    _ = try runtime.requireCurrentClerk()
+    let clerk = try runtime.requireCurrentClerk()
+    guard clerk.clientResponseGeneration == clientResponseGeneration else {
+      throw CancellationError()
+    }
   }
 }
 
