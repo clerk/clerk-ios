@@ -190,7 +190,7 @@ extension SignInFactorAlternativeMethodsView {
       }
 
     } catch {
-      if error.isUserCancelledError { return }
+      if error.isUserCancelledError || error.isCancellationError { return }
       self.error = error
       ClerkLogger.error("Failed to sign in with OAuth provider", error: error)
     }

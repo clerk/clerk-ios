@@ -101,7 +101,7 @@ extension UserProfileAddConnectedAccountView {
 
       dismiss()
     } catch {
-      if error.isUserCancelledError { return }
+      if error.isUserCancelledError || error.isCancellationError { return }
       self.error = error
       ClerkLogger.error("Failed to connect external account", error: error)
     }

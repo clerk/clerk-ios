@@ -14,7 +14,19 @@ typealias HostedAuthWebAuthentication = @MainActor @Sendable (
 ) async throws -> URL
 
 extension Auth {
-  @MainActor private static var isHostedAuthInFlight = false
+  private struct HostedAuthAttempt {
+    enum Phase {
+      case creating
+      case awaitingCallback
+      case redeeming
+    }
+
+    let id: UUID
+    let task: Task<Session, any Error>
+    var phase = Phase.creating
+  }
+
+  @MainActor private static var activeHostedAuth: HostedAuthAttempt?
 
   /// Opens Clerk's hosted authentication flow and activates the created session.
   ///
@@ -34,6 +46,10 @@ extension Auth {
   ///   - prefersEphemeralWebBrowserSession: Whether to use an ephemeral browser session. Defaults to `false`.
   /// - Returns: The session created and activated by hosted authentication.
   /// - Throws: An error if hosted authentication cannot be completed or the callback is invalid.
+  ///   If another browser sign-in opens its browser while this one's is open, or hosted authentication
+  ///   starts again while this one's browser is open, this one closes its browser and throws
+  ///   `CancellationError`. Starting hosted authentication again while this call prepares its browser or
+  ///   completes the sign-in throws an error instead.
   @available(iOSApplicationExtension, unavailable)
   @discardableResult
   public func startHostedAuth(
@@ -54,21 +70,71 @@ extension Auth {
     mode: HostedAuthMode?,
     redirectUrl: String?,
     prefersEphemeralWebBrowserSession: Bool,
+    webAuthentication: @escaping HostedAuthWebAuthentication
+  ) async throws -> Session {
+    try Task.checkCancellation()
+    let redirect = try HostedAuthRedirect(redirectUrl ?? Clerk.shared.options.redirectConfig.redirectUrl)
+    let state = try HostedAuthState.generate()
+    let pkce = try PKCE.generatePair()
+
+    if let earlierAttempt = Self.activeHostedAuth {
+      guard earlierAttempt.phase == .awaitingCallback else {
+        throw ClerkClientError(message: "A hosted authentication session is already in progress.", localizationBundle: .module)
+      }
+      earlierAttempt.task.cancel()
+    }
+
+    let attemptId = UUID()
+    let task = Task {
+      defer { Self.finishHostedAuth(attemptId) }
+      return try await runHostedAuth(
+        attemptId: attemptId,
+        mode: mode,
+        redirect: redirect,
+        state: state,
+        pkce: pkce,
+        prefersEphemeralWebBrowserSession: prefersEphemeralWebBrowserSession,
+        webAuthentication: webAuthentication
+      )
+    }
+    Self.activeHostedAuth = HostedAuthAttempt(id: attemptId, task: task)
+
+    return try await withTaskCancellationHandler {
+      try await task.value
+    } onCancel: {
+      task.cancel()
+    }
+  }
+
+  private static func advanceHostedAuth(_ attemptId: UUID, to phase: HostedAuthAttempt.Phase) throws {
+    guard activeHostedAuth?.id == attemptId else {
+      throw CancellationError()
+    }
+    activeHostedAuth?.phase = phase
+  }
+
+  private static func finishHostedAuth(_ attemptId: UUID) {
+    guard activeHostedAuth?.id == attemptId else { return }
+    activeHostedAuth = nil
+  }
+
+  static func cancelHostedAuthForReconfiguration() {
+    activeHostedAuth?.task.cancel()
+    activeHostedAuth = nil
+  }
+
+  private func runHostedAuth(
+    attemptId: UUID,
+    mode: HostedAuthMode?,
+    redirect: HostedAuthRedirect,
+    state: String,
+    pkce: PKCE.Pair,
+    prefersEphemeralWebBrowserSession: Bool,
     webAuthentication: HostedAuthWebAuthentication
   ) async throws -> Session {
-    guard !Self.isHostedAuthInFlight else {
-      throw ClerkClientError(message: "A hosted authentication session is already in progress.", localizationBundle: .module)
-    }
-    Self.isHostedAuthInFlight = true
-    defer { Self.isHostedAuthInFlight = false }
-
     let clerk = Clerk.shared
     let runtime = clerk.runtimeScope
     let authFlowOwnerId = AuthFlowRequestScope.ownerId
-
-    let redirect = try HostedAuthRedirect(redirectUrl ?? clerk.options.redirectConfig.redirectUrl)
-    let state = try HostedAuthState.generate()
-    let pkce = try PKCE.generatePair()
 
     let createParams = HostedAuthCreateParams(
       redirectUrl: redirect.rawValue,
@@ -89,6 +155,7 @@ extension Auth {
     try Task.checkCancellation()
     try runtime.validateStableRuntime()
     let browserStartClientResponseGeneration = clerk.clientResponseGeneration
+    try Self.advanceHostedAuth(attemptId, to: .awaitingCallback)
     let callbackUrl = try await webAuthentication(
       hostedAuthUrl,
       redirect.callbackUrlScheme,
@@ -103,6 +170,7 @@ extension Auth {
     guard clerk.clientResponseGeneration == browserStartClientResponseGeneration else {
       throw ClerkClientError(message: "Hosted auth completion could not update the current client.", localizationBundle: .module)
     }
+    try Self.advanceHostedAuth(attemptId, to: .redeeming)
 
     let response = try await transport.send(HostedAuthAPI.redeem(params: HostedAuthRedeemParams(
       rotatingTokenNonce: callback.rotatingTokenNonce,

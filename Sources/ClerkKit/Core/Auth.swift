@@ -151,6 +151,8 @@ public struct Auth {
   ///   If preparing returns a status this SDK version doesn't recognize, the redirect starts only when creating
   ///   the sign-in returned a redirect URL, and the result can be a `SignIn` with an ``SignIn/Status/unknown(_:)`` status.
   /// - Throws: An error if the OAuth flow fails.
+  ///   If another browser sign-in opens its browser while this one's is open, this one closes its browser
+  ///   and throws `CancellationError`.
   @available(iOSApplicationExtension, unavailable)
   @discardableResult
   public func signInWithOAuth(
@@ -374,6 +376,8 @@ public struct Auth {
   ///   If preparing returns a status this SDK version doesn't recognize, the redirect doesn't start and
   ///   the result is a `SignIn` with an ``SignIn/Status/unknown(_:)`` status.
   /// - Throws: An error if the Enterprise SSO flow fails.
+  ///   If another browser sign-in opens its browser while this one's is open, this one closes its browser
+  ///   and throws `CancellationError`.
   @available(iOSApplicationExtension, unavailable)
   @discardableResult
   public func signInWithEnterpriseSSO(
@@ -456,6 +460,8 @@ public struct Auth {
   ///   - unsafeMetadata: Custom metadata to attach to the user (optional).
   /// - Returns: A `TransferFlowResult` that may contain a `SignIn` or `SignUp` depending on the flow.
   /// - Throws: An error if the OAuth flow fails.
+  ///   If another browser sign-in opens its browser while this one's is open, this one closes its browser
+  ///   and throws `CancellationError`.
   @available(iOSApplicationExtension, unavailable)
   @discardableResult
   public func signUpWithOAuth(
@@ -560,6 +566,8 @@ public struct Auth {
   ///   - unsafeMetadata: Custom metadata to attach to the user (optional).
   /// - Returns: A `TransferFlowResult` that may contain a `SignIn` or `SignUp` depending on the flow.
   /// - Throws: An error if the Enterprise SSO flow fails.
+  ///   If another browser sign-in opens its browser while this one's is open, this one closes its browser
+  ///   and throws `CancellationError`.
   @available(iOSApplicationExtension, unavailable)
   @discardableResult
   public func signUpWithEnterpriseSSO(

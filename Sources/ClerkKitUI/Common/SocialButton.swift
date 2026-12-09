@@ -130,6 +130,7 @@ struct SocialButton: View {
           try await defaultAction()
         }
       } catch {
+        if error.isCancellationError { return }
         if error.isUserCancelledError {
           onCancel?()
           return

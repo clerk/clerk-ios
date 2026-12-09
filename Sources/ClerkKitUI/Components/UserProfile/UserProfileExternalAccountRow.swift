@@ -183,7 +183,7 @@ extension UserProfileExternalAccountRow {
       }
       try await account.reauthorize()
     } catch {
-      if error.isUserCancelledError { return }
+      if error.isUserCancelledError || error.isCancellationError { return }
       self.error = error
       ClerkLogger.error("Failed to reconnect external account", error: error)
     }

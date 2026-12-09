@@ -106,15 +106,14 @@ final class WebAuthentication: NSObject {
 
   @available(iOSApplicationExtension, unavailable)
   private func beginSession(identifier sessionIdentifier: Int, continuation: CheckedContinuation<URL, any Error>) {
-    guard Self.activeSession == nil else {
-      continuation.resume(throwing: ClerkClientError(message: "A web authentication session is already in progress.", localizationBundle: .module))
-      return
-    }
-
     guard !Task.isCancelled else {
       continuation.resume(throwing: CancellationError())
       return
     }
+
+    // ASWebAuthenticationSession never calls its completion handler when the window
+    // presenting it is torn down, so a recorded session may no longer be on screen.
+    Self.cancelSession()
 
     let session = sessionFactory(
       url,

@@ -506,6 +506,8 @@ extension SignIn {
   ///   If preparing returns a status this SDK version doesn't recognize, the redirect doesn't start and
   ///   the result is a `SignIn` with an ``SignIn/Status/unknown(_:)`` status.
   /// - Throws: An error if the enterprise SSO flow fails.
+  ///   If another browser sign-in opens its browser while this one's is open, this one closes its browser
+  ///   and throws `CancellationError`.
   @available(iOSApplicationExtension, unavailable)
   @discardableResult
   @MainActor
@@ -562,6 +564,8 @@ extension SignIn {
   ///   If preparing returns a status this SDK version doesn't recognize, the redirect doesn't start and
   ///   the result is a `SignIn` with an ``SignIn/Status/unknown(_:)`` status.
   /// - Throws: An error if the OAuth flow fails.
+  ///   If another browser sign-in opens its browser while this one's is open, this one closes its browser
+  ///   and throws `CancellationError`.
   @available(iOSApplicationExtension, unavailable)
   @discardableResult
   @MainActor
