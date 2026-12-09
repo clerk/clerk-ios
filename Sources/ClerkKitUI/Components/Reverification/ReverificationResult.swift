@@ -5,6 +5,7 @@
 
 #if os(iOS) || os(macOS)
 
+import ClerkKit
 import Foundation
 
 /// What happened in Clerk's reverification sheet, returned by ``Clerk/reverify(_:)``.
@@ -12,9 +13,8 @@ public struct ReverificationResult: Equatable, Sendable {
   /// The password the user set in the sheet, or `nil` when they verified without resetting it.
   ///
   /// The sheet offers a reset when Clerk rejects the user's current password, for example because
-  /// it was found in a data breach. Once the user resets it, the old password no longer works, so a
-  /// request that sends the password it had before the sheet, such as a form's current password,
-  /// should send ``PasswordReset/newPassword`` instead.
+  /// it was found in a data breach. Clerk saves the new password when the user verifies, so a
+  /// retried password change shouldn't send it again: reload the user instead.
   public let passwordReset: PasswordReset?
 
   public init(passwordReset: PasswordReset? = nil) {
@@ -36,13 +36,17 @@ public struct ReverificationResult: Equatable, Sendable {
   }
 }
 
-extension ReverificationResult.PasswordReset: CustomStringConvertible, CustomDebugStringConvertible {
+extension ReverificationResult.PasswordReset: CustomStringConvertible, CustomDebugStringConvertible, CustomReflectable {
   public var description: String {
-    "PasswordReset(newPassword: ****, signOutOfOtherSessions: \(signOutOfOtherSessions))"
+    "PasswordReset(newPassword: \(ClerkLogRedaction.placeholder), signOutOfOtherSessions: \(signOutOfOtherSessions))"
   }
 
   public var debugDescription: String {
     description
+  }
+
+  public var customMirror: Mirror {
+    Mirror(self, children: ["signOutOfOtherSessions": signOutOfOtherSessions], displayStyle: .struct)
   }
 }
 

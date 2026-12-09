@@ -5,8 +5,8 @@
 
 import Foundation
 
-enum ClerkLogRedaction {
-  static let placeholder = "██"
+package enum ClerkLogRedaction {
+  package static let placeholder = "██"
 
   private static let sensitiveFormFields = [
     "password",

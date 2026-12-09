@@ -21,9 +21,10 @@ struct ReverificationView: View {
 
   init(
     level: SessionVerification.Level = .secondFactor,
+    signOutOfOtherSessions: Bool = false,
     onComplete: @escaping @MainActor (_ verifiedSessionId: String?, ReverificationResult) -> Void = { _, _ in }
   ) {
-    _flow = State(initialValue: ReverificationFlow(level: level))
+    _flow = State(initialValue: ReverificationFlow(level: level, signOutOfOtherSessions: signOutOfOtherSessions))
     self.onComplete = onComplete
   }
 

@@ -9,19 +9,16 @@ import ClerkKit
 import SwiftUI
 
 extension Clerk {
-  /// Asks the user to verify their identity again, unless they already did within `reverification`.
+  /// Asks the user to verify their identity again at the level `reverification` asks for.
   ///
-  /// Unless the user surely verified within `reverification`, it presents Clerk's reverification
-  /// sheet over whatever your app shows, including other sheets, and returns once the user
-  /// verifies. Your app doesn't need to set anything up for the sheet.
-  ///
-  /// The session token counts verification ages in whole minutes, so this call assumes the oldest
-  /// age the token allows. It can show the sheet while ``Clerk/has(reverification:)`` is still
-  /// `true`, and for a one-minute requirement it shows the sheet almost every time.
+  /// It presents Clerk's reverification sheet over whatever your app shows, including other
+  /// sheets, and returns once the user verifies. Your app doesn't need to set anything up for the
+  /// sheet. It always shows the sheet, even when the user verified recently; to skip it then,
+  /// check ``Clerk/has(reverification:)`` first.
   ///
   /// When the user resets their password in the sheet, the result's
-  /// ``ReverificationResult/passwordReset`` holds the new password, so your app doesn't send the
-  /// old one afterwards.
+  /// ``ReverificationResult/passwordReset`` holds the new password. Clerk has already saved it, so
+  /// your app doesn't need to send a password change afterwards.
   ///
   /// Other calls can share the sheet, so cancelling the calling task doesn't close a sheet that's
   /// up. The call waits for that sheet to close, then throws ``ReverificationCancelledError`` if
@@ -33,8 +30,7 @@ extension Clerk {
   /// try await deleteAccount()
   /// ```
   ///
-  /// - Returns: What happened in the sheet. When the user already verified within
-  ///   `reverification`, a result whose ``ReverificationResult/passwordReset`` is `nil`.
+  /// - Returns: What happened in the sheet.
   /// - Throws: ``ReverificationCancelledError`` when the user closes the sheet or the session
   ///   changes before they verify, or an error when no one is signed in or `reverification` is a
   ///   custom requirement whose level or age Clerk doesn't support.
@@ -81,14 +77,17 @@ extension Clerk {
   /// to verify and runs `operation` once more, passing it what happened in the sheet.
   ///
   /// It works like ``Clerk/reverify(_:)``, and also tells `operation` when the user reset their
-  /// password in the sheet. The first run gets `nil`. The second run gets the sheet's
-  /// result, so `operation` can send ``ReverificationResult/PasswordReset/newPassword`` in place of
-  /// a password the reset replaced.
+  /// password in the sheet. The first run gets `nil`. The second run gets the sheet's result. Clerk
+  /// has already saved a password the user reset, so a password change can reload the user
+  /// instead of sending it again.
   ///
   /// ```swift
   /// try await clerk.reverifyPassingResult { result in
-  ///   let password = result?.passwordReset?.newPassword ?? form.currentPassword
-  ///   try await user.updatePassword(.init(currentPassword: password, newPassword: form.newPassword))
+  ///   if result?.passwordReset != nil {
+  ///     try await user.reload()
+  ///   } else {
+  ///     try await user.updatePassword(.init(currentPassword: form.currentPassword, newPassword: form.newPassword))
+  ///   }
   /// }
   /// ```
   ///
@@ -106,40 +105,60 @@ public struct ReverificationCancelledError: Error, Equatable, Sendable {
 
 @MainActor
 struct Reverifier {
-  private let isSatisfied: @MainActor (ReverificationConfig) -> Bool
-  private let present: @MainActor (SessionVerification.Level) async throws -> ReverificationResult
+  private let presentSheet: @MainActor (SessionVerification.Level, _ signOutOfOtherSessionsOnReset: Bool) async throws -> ReverificationResult
   private let startingIdentity: @MainActor () -> ClerkSignedInIdentity?
   private let currentIdentity: @MainActor () -> ClerkSignedInIdentity?
+  private var signOutOfOtherSessionsOnReset = false
 
   init(
-    isSatisfied: @escaping @MainActor (ReverificationConfig) -> Bool,
     startingIdentity: (@MainActor () -> ClerkSignedInIdentity?)? = nil,
     currentIdentity: @escaping @MainActor () -> ClerkSignedInIdentity? = { nil },
     present: @escaping @MainActor (SessionVerification.Level) async throws -> ReverificationResult
   ) {
-    self.isSatisfied = isSatisfied
+    self.init(startingIdentity: startingIdentity, currentIdentity: currentIdentity) { level, _ in
+      try await present(level)
+    }
+  }
+
+  private init(
+    startingIdentity: (@MainActor () -> ClerkSignedInIdentity?)?,
+    currentIdentity: @escaping @MainActor () -> ClerkSignedInIdentity?,
+    presentSheet: @escaping @MainActor (SessionVerification.Level, Bool) async throws -> ReverificationResult
+  ) {
     self.startingIdentity = startingIdentity ?? currentIdentity
     self.currentIdentity = currentIdentity
-    self.present = present
+    self.presentSheet = presentSheet
   }
 
   init(clerk: Clerk, presenter: ReverificationPresenter = .shared) {
     self.init(
-      isSatisfied: { clerk.has(reverification: $0, factorAge: .oldestPossible) },
       startingIdentity: { clerk.signedInIdentity(adoptingStoredDeviceToken: false) },
       currentIdentity: { clerk.signedInIdentity(adoptingStoredDeviceToken: true) },
-      present: { level in
+      presentSheet: { level, signOutOfOtherSessionsOnReset in
         guard clerk.session != nil else {
           throw ClerkClientError(message: "You need to be signed in to verify your identity.", localizationBundle: .module)
         }
-        return try await presenter.present(level: level, clerk: clerk)
+        return try await presenter.present(
+          level: level,
+          clerk: clerk,
+          signOutOfOtherSessionsOnReset: signOutOfOtherSessionsOnReset
+        )
       }
     )
   }
 
+  func signingOutOfOtherSessionsOnReset(_ signOut: Bool) -> Reverifier {
+    var reverifier = self
+    reverifier.signOutOfOtherSessionsOnReset = signOut
+    return reverifier
+  }
+
+  private func present(_ level: SessionVerification.Level) async throws -> ReverificationResult {
+    try await presentSheet(level, signOutOfOtherSessionsOnReset)
+  }
+
   func callAsFunction(_ reverification: ReverificationConfig) async throws -> ReverificationResult {
     let identity = currentIdentity()
-    guard !isSatisfied(reverification) else { return ReverificationResult() }
     guard let requirement = reverification.requirement else {
       throw ReverificationUnsupportedRequirementError()
     }
@@ -206,7 +225,8 @@ final class ReverificationPresenter {
   func present(
     level: SessionVerification.Level,
     clerk: Clerk,
-    identity: ClerkSignedInIdentity? = nil
+    identity: ClerkSignedInIdentity? = nil,
+    signOutOfOtherSessionsOnReset: Bool = false
   ) async throws -> ReverificationResult {
     let requestedIdentity = identity
     let startingIdentity = clerk.signedInIdentity(adoptingStoredDeviceToken: false)
@@ -227,7 +247,11 @@ final class ReverificationPresenter {
       }
     }
 
-    let request = ReverificationRequest(level: level, identity: identity)
+    let request = ReverificationRequest(
+      level: level,
+      identity: identity,
+      signOutOfOtherSessionsOnReset: signOutOfOtherSessionsOnReset
+    )
     active = request
     let isShown = await display.show(request, clerk: clerk) { [weak self] in
       self?.didDismiss(request)
@@ -272,6 +296,7 @@ final class ReverificationPresenter {
 final class ReverificationRequest {
   let level: SessionVerification.Level
   let identity: ClerkSignedInIdentity?
+  let signOutOfOtherSessionsOnReset: Bool
   private var continuations: [CheckedContinuation<ReverificationResult, Error>] = []
   private var outcome: Result<ReverificationResult, Error>?
   private var completion: ReverificationResult?
@@ -281,9 +306,14 @@ final class ReverificationRequest {
     completion != nil
   }
 
-  init(level: SessionVerification.Level, identity: ClerkSignedInIdentity? = nil) {
+  init(
+    level: SessionVerification.Level,
+    identity: ClerkSignedInIdentity? = nil,
+    signOutOfOtherSessionsOnReset: Bool = false
+  ) {
     self.level = level
     self.identity = identity
+    self.signOutOfOtherSessionsOnReset = signOutOfOtherSessionsOnReset
   }
 
   @discardableResult
@@ -353,7 +383,10 @@ struct PresentedReverificationView: View {
   let dismiss: @MainActor () -> Void
 
   var body: some View {
-    ReverificationView(level: request.level) { verifiedSessionId, result in
+    ReverificationView(
+      level: request.level,
+      signOutOfOtherSessions: request.signOutOfOtherSessionsOnReset
+    ) { verifiedSessionId, result in
       request.markComplete(verifiedSessionId: verifiedSessionId, result: result)
     }
     .environment(clerk)

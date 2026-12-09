@@ -267,6 +267,16 @@ struct ReverificationFlowTests {
   }
 
   @Test
+  func aResetKeepsTheSignOutChoiceTheSheetStartedWith() async {
+    let flow = ReverificationFlow(level: .firstFactor, signOutOfOtherSessions: true)
+    flow.newPassword = "new-password"
+
+    await flow.handle(verification(.complete), afterResettingPassword: true)
+
+    #expect(flow.passwordReset == .init(newPassword: "new-password", signOutOfOtherSessions: true))
+  }
+
+  @Test
   func anotherFactorRecordsNoReset() async {
     let flow = ReverificationFlow(level: .firstFactor)
     flow.newPassword = "typed-but-not-sent"

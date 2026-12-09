@@ -106,14 +106,6 @@ extension Session {
   func checkAuthorization(_ params: CheckAuthorizationParams) -> Bool {
     SessionAuthorization.evaluate(session: self, params: params)
   }
-
-  package func checkAuthorization(reverification: ReverificationConfig, factorAge: FactorAgeEstimate) -> Bool {
-    SessionAuthorization.evaluate(
-      session: self,
-      params: CheckAuthorizationParams(reverification: reverification),
-      factorAge: factorAge
-    )
-  }
 }
 
 extension Clerk {
@@ -145,9 +137,5 @@ extension Clerk {
   /// user is signed in or the session isn't active. See ``Session/checkAuthorization(reverification:)``.
   public func has(reverification: ReverificationConfig) -> Bool {
     activeSession?.checkAuthorization(reverification: reverification) ?? false
-  }
-
-  package func has(reverification: ReverificationConfig, factorAge: FactorAgeEstimate) -> Bool {
-    activeSession?.checkAuthorization(reverification: reverification, factorAge: factorAge) ?? false
   }
 }

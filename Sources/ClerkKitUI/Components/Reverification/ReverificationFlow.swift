@@ -65,8 +65,9 @@ final class ReverificationFlow {
   var newPasswordError: Error?
   private(set) var passwordReset: ReverificationResult.PasswordReset?
 
-  init(level: SessionVerification.Level) {
+  init(level: SessionVerification.Level, signOutOfOtherSessions: Bool = false) {
     self.level = level
+    self.signOutOfOtherSessions = signOutOfOtherSessions
   }
 
   func start(session: Session?, hasLocalBiometricCredential: Bool) async {
