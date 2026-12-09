@@ -164,7 +164,7 @@ extension ReverificationCodeView {
       }
       otpFieldIsFocused = false
       verificationState = .success
-      await flow.handle(verification)
+      await flow.handle(verification, afterResettingPassword: isPasswordReset)
       return .stop
     } catch {
       guard !Task.isCancelled, !error.isCancellationError else {

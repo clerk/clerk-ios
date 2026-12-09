@@ -71,13 +71,14 @@ struct ReverificationButtons: View {
     result = nil
     var asked = false
     do {
-      try await clerk.reverify {
+      let reverification = try await clerk.reverifyPassingResult { reverification in
         guard asked else {
           asked = true
           throw ReverificationRequiredError(reverification: .custom(level: level, afterMinutes: 1))
         }
+        return reverification
       }
-      result = "Reverified"
+      result = reverification?.passwordReset == nil ? "Reverified" : "Reverified with a new password"
     } catch is ReverificationCancelledError {
       result = "Reverification cancelled"
     } catch {

@@ -224,12 +224,14 @@ extension UserProfileChangePasswordView {
     guard let user else { return }
 
     do {
-      let params = User.UpdatePasswordParams(
-        currentPassword: isAddingPassword ? nil : currentPassword,
-        newPassword: newPassword,
-        signOutOfOtherSessions: signOutOfOtherSessions
-      )
-      try await clerk.reverify { try await user.updatePassword(params) }
+      try await clerk.reverifyPassingResult { reverification in
+        let params = User.UpdatePasswordParams(
+          currentPassword: isAddingPassword ? nil : reverification?.passwordReset?.newPassword ?? currentPassword,
+          newPassword: newPassword,
+          signOutOfOtherSessions: signOutOfOtherSessions
+        )
+        try await user.updatePassword(params)
+      }
       dismiss()
     } catch {
       if error.isUserCancelledError { return }

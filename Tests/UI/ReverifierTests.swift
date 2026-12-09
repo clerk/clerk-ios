@@ -9,7 +9,10 @@ struct ReverifierTests {
   @Test
   func skipsTheSheetWhenTheUserVerifiedRecently() async throws {
     var presentedLevels: [SessionVerification.Level] = []
-    let reverify = Reverifier(isSatisfied: { _ in true }) { presentedLevels.append($0) }
+    let reverify = Reverifier(isSatisfied: { _ in true }) {
+      presentedLevels.append($0)
+      return ReverificationResult()
+    }
 
     try await reverify(.strict)
 
@@ -19,7 +22,10 @@ struct ReverifierTests {
   @Test
   func presentsTheLevelTheRequirementNeeds() async throws {
     var presentedLevels: [SessionVerification.Level] = []
-    let reverify = Reverifier(isSatisfied: { _ in false }) { presentedLevels.append($0) }
+    let reverify = Reverifier(isSatisfied: { _ in false }) {
+      presentedLevels.append($0)
+      return ReverificationResult()
+    }
 
     try await reverify(.strictMfa)
     try await reverify(.custom(level: .firstFactor, afterMinutes: 5))
@@ -31,7 +37,10 @@ struct ReverifierTests {
   func retriesTheOperationOnceAfterReverifying() async throws {
     var presentedLevels: [SessionVerification.Level] = []
     var attempts = 0
-    let reverify = Reverifier(isSatisfied: { _ in false }) { presentedLevels.append($0) }
+    let reverify = Reverifier(isSatisfied: { _ in false }) {
+      presentedLevels.append($0)
+      return ReverificationResult()
+    }
 
     let value = try await reverify {
       attempts += 1
@@ -50,7 +59,10 @@ struct ReverifierTests {
   func clerksReverificationErrorAsksForASecondFactor() async throws {
     var presentedLevels: [SessionVerification.Level] = []
     var attempts = 0
-    let reverify = Reverifier(isSatisfied: { _ in false }) { presentedLevels.append($0) }
+    let reverify = Reverifier(isSatisfied: { _ in false }) {
+      presentedLevels.append($0)
+      return ReverificationResult()
+    }
 
     try await reverify {
       attempts += 1
@@ -63,9 +75,64 @@ struct ReverifierTests {
   }
 
   @Test
+  func aRequirementReturnsWhatHappenedInTheSheet() async throws {
+    let reset = ReverificationResult(passwordReset: .init(newPassword: "new-password", signOutOfOtherSessions: true))
+    let reverify = Reverifier(isSatisfied: { _ in false }) { _ in reset }
+
+    let result = try await reverify(.strict)
+
+    #expect(result == reset)
+  }
+
+  @Test
+  func aRequirementTheUserAlreadyMetReturnsNoReset() async throws {
+    let reverify = Reverifier(isSatisfied: { _ in true }) { _ in
+      ReverificationResult(passwordReset: .init(newPassword: "unused", signOutOfOtherSessions: false))
+    }
+
+    let result = try await reverify(.strict)
+
+    #expect(result == ReverificationResult())
+  }
+
+  @Test
+  func anOperationTakingTheResultGetsNilFirstAndTheSheetsResultOnTheRetry() async throws {
+    let reset = ReverificationResult(passwordReset: .init(newPassword: "new-password", signOutOfOtherSessions: false))
+    let reverify = Reverifier(isSatisfied: { _ in false }) { _ in reset }
+    var received: [ReverificationResult?] = []
+
+    try await reverify { (result: ReverificationResult?) in
+      received.append(result)
+      if received.count == 1 {
+        throw ReverificationRequiredError(reverification: .strict)
+      }
+    }
+
+    #expect(received == [nil, reset])
+  }
+
+  @Test
+  func anOperationTakingTheResultThatSucceedsFirstGetsNil() async throws {
+    let reverify = Reverifier(isSatisfied: { _ in false }) { _ in
+      Issue.record("The sheet should not be presented")
+      return ReverificationResult()
+    }
+    var received: [ReverificationResult?] = []
+
+    try await reverify { (result: ReverificationResult?) in
+      received.append(result)
+    }
+
+    #expect(received == [nil])
+  }
+
+  @Test
   func otherErrorsPassThroughWithoutTheSheet() async {
     var presentedLevels: [SessionVerification.Level] = []
-    let reverify = Reverifier(isSatisfied: { _ in false }) { presentedLevels.append($0) }
+    let reverify = Reverifier(isSatisfied: { _ in false }) {
+      presentedLevels.append($0)
+      return ReverificationResult()
+    }
 
     await #expect(throws: ClerkAPIError.self) {
       try await reverify {
@@ -79,7 +146,10 @@ struct ReverifierTests {
   func anOperationAskingForAnUnsupportedRequirementThrowsWithoutTheSheet() async {
     var attempts = 0
     var presentedLevels: [SessionVerification.Level] = []
-    let reverify = Reverifier(isSatisfied: { _ in false }) { presentedLevels.append($0) }
+    let reverify = Reverifier(isSatisfied: { _ in false }) {
+      presentedLevels.append($0)
+      return ReverificationResult()
+    }
 
     await #expect(throws: ReverificationUnsupportedRequirementError.self) {
       try await reverify {
@@ -122,6 +192,7 @@ struct ReverifierTests {
     let reverify = Reverifier(isSatisfied: { _ in false }, currentIdentity: { identity }) {
       presentedLevels.append($0)
       identity = changed
+      return ReverificationResult()
     }
 
     await #expect(throws: ReverificationCancelledError.self) {
@@ -154,7 +225,10 @@ struct ReverifierTests {
         events.append("current")
         return identity
       }
-    ) { _ in events.append("present") }
+    ) { _ in
+      events.append("present")
+      return ReverificationResult()
+    }
 
     try await reverify(.strict)
 
@@ -175,7 +249,10 @@ struct ReverifierTests {
         events.append("current")
         return identity
       }
-    ) { _ in events.append("present") }
+    ) { _ in
+      events.append("present")
+      return ReverificationResult()
+    }
 
     var attempts = 0
     try await reverify {
@@ -194,6 +271,7 @@ struct ReverifierTests {
     var identity = ClerkSignedInIdentity(clientId: "client_a", sessionId: "sess_a")
     let reverify = Reverifier(isSatisfied: { _ in false }, currentIdentity: { identity }) { _ in
       identity = ClerkSignedInIdentity(clientId: "client_a", sessionId: "sess_b")
+      return ReverificationResult()
     }
 
     await #expect(throws: ReverificationCancelledError.self) {
@@ -220,7 +298,10 @@ struct ReverifierTests {
   @Test
   func aRequirementClerkDoesNotSupportThrowsWithoutPresenting() async {
     var presentedLevels: [SessionVerification.Level] = []
-    let reverify = Reverifier(isSatisfied: { _ in false }) { presentedLevels.append($0) }
+    let reverify = Reverifier(isSatisfied: { _ in false }) {
+      presentedLevels.append($0)
+      return ReverificationResult()
+    }
 
     await #expect(throws: ReverificationUnsupportedRequirementError.self) {
       try await reverify(.custom(level: .multiFactor, afterMinutes: 0))
@@ -233,6 +314,7 @@ struct ReverifierTests {
     var attempts = 0
     let reverify = Reverifier(isSatisfied: { _ in false }) { _ in
       withUnsafeCurrentTask { $0?.cancel() }
+      return ReverificationResult()
     }
 
     let task = Task {
@@ -263,10 +345,11 @@ struct ReverifierTests {
     #expect(display.shown.count == 1)
     #expect(display.shown.first?.request.level == .secondFactor)
 
-    display.complete(0)
+    let reset = ReverificationResult(passwordReset: .init(newPassword: "new-password", signOutOfOtherSessions: true))
+    display.complete(0, result: reset)
 
-    try await first.value
-    try await second.value
+    #expect(try await first.value == reset)
+    #expect(try await second.value == reset)
   }
 
   @Test
@@ -285,12 +368,12 @@ struct ReverifierTests {
 
     #expect(display.shown.count == 1)
     display.complete(0)
-    try await firstTask.value
+    _ = try await firstTask.value
     try await waitUntil { display.shown.count == 2 }
 
     #expect(display.shown.last?.request.identity == second)
     display.complete(1)
-    try await secondTask.value
+    _ = try await secondTask.value
   }
 
   @Test
@@ -308,12 +391,12 @@ struct ReverifierTests {
     #expect(display.shown.count == 1)
     #expect(display.shown.first?.request.level == .firstFactor)
     display.complete(0)
-    try await first.value
+    _ = try await first.value
     try await waitUntil { display.shown.count == 2 }
 
     #expect(display.shown.last?.request.level == .multiFactor)
     display.complete(1)
-    try await second.value
+    _ = try await second.value
   }
 
   @Test
@@ -355,7 +438,7 @@ struct ReverifierTests {
     }
     second.cancel()
     display.complete(0)
-    try await first.value
+    _ = try await first.value
 
     await #expect(throws: CancellationError.self) {
       try await second.value
@@ -384,7 +467,7 @@ struct ReverifierTests {
     display.releaseHeldShows()
     try await waitUntil { display.shown.count == 1 }
     display.complete(0)
-    try await joined.value
+    _ = try await joined.value
   }
 
   @Test
@@ -415,7 +498,7 @@ struct ReverifierTests {
 
     #expect(display.shown.first?.request.level == .multiFactor)
     display.complete(0)
-    try await otherLevel.value
+    _ = try await otherLevel.value
   }
 
   @Test
@@ -463,7 +546,7 @@ struct ReverifierTests {
     let task = Task { try await presenter.present(level: .secondFactor, clerk: .mock) }
     try await waitUntil { !display.shown.isEmpty }
     display.complete(0)
-    try await task.value
+    _ = try await task.value
   }
 
   @Test
@@ -539,8 +622,8 @@ private final class RecordingSheetDisplay: ReverificationSheetDisplay {
     return true
   }
 
-  func complete(_ index: Int) {
-    shown[index].request.markComplete(verifiedSessionId: shown[index].request.identity?.sessionId)
+  func complete(_ index: Int, result: ReverificationResult = ReverificationResult()) {
+    shown[index].request.markComplete(verifiedSessionId: shown[index].request.identity?.sessionId, result: result)
     shown[index].onDismiss()
   }
 }
