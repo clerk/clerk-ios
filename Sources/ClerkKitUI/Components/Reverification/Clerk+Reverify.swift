@@ -11,9 +11,13 @@ import SwiftUI
 extension Clerk {
   /// Asks the user to verify their identity again, unless they already did within `reverification`.
   ///
-  /// When ``Clerk/has(reverification:)`` is `false`, it presents Clerk's reverification sheet
-  /// over whatever your app shows, including other sheets, and returns once the user verifies.
-  /// Your app doesn't need to set anything up for the sheet.
+  /// Unless the user surely verified within `reverification`, it presents Clerk's reverification
+  /// sheet over whatever your app shows, including other sheets, and returns once the user
+  /// verifies. Your app doesn't need to set anything up for the sheet.
+  ///
+  /// The session token counts verification ages in whole minutes, so this call assumes the oldest
+  /// age the token allows. It can show the sheet while ``Clerk/has(reverification:)`` is still
+  /// `true`, and for a one-minute requirement it shows the sheet almost every time.
   ///
   /// When the user resets their password in the sheet, the result's
   /// ``ReverificationResult/passwordReset`` holds the new password, so your app doesn't send the
@@ -121,7 +125,7 @@ struct Reverifier {
 
   init(clerk: Clerk, presenter: ReverificationPresenter = .shared) {
     self.init(
-      isSatisfied: { clerk.has(reverification: $0) },
+      isSatisfied: { clerk.has(reverification: $0, factorAge: .oldestPossible) },
       startingIdentity: { clerk.signedInIdentity(adoptingStoredDeviceToken: false) },
       currentIdentity: { clerk.signedInIdentity(adoptingStoredDeviceToken: true) },
       present: { level in

@@ -4,6 +4,11 @@
 
 import Foundation
 
+package enum FactorAgeEstimate {
+  case roundedDown
+  case oldestPossible
+}
+
 enum SessionAuthorization {
   private enum CheckResult {
     case pass
@@ -14,7 +19,12 @@ enum SessionAuthorization {
   private static let orgScopes: Set<String> = ["o", "org", "organization"]
   private static let userScopes: Set<String> = ["u", "user"]
 
-  static func evaluate(session: Session, params: CheckAuthorizationParams) -> Bool {
+  static func evaluate(
+    session: Session,
+    params: CheckAuthorizationParams,
+    factorAge: FactorAgeEstimate = .roundedDown,
+    now: Date = Date()
+  ) -> Bool {
     let membership = session.user?.organizationMemberships?.first {
       $0.organization.id == session.lastActiveOrganizationId
     }
@@ -26,7 +36,9 @@ enum SessionAuthorization {
       orgPermissions: membership?.permissions,
       factorVerificationAge: agedFactorVerificationAge(
         for: token,
-        snapshot: session.factorVerificationAge
+        snapshot: session.factorVerificationAge,
+        estimate: factorAge,
+        now: now
       ),
       features: token?.featuresClaim ?? "",
       plans: token?.plansClaim ?? "",
@@ -300,15 +312,22 @@ enum SessionAuthorization {
   private static func agedFactorVerificationAge(
     for token: TokenResource?,
     snapshot: [Int]?,
-    now: Date = Date()
+    estimate: FactorAgeEstimate,
+    now: Date
   ) -> [Int]? {
     guard let factorVerificationAge = token?.factorVerificationAgeClaim ?? snapshot else {
       return snapshot
     }
     guard let issuedAt = token?.decodedJWT?.issuedAt else {
-      return factorVerificationAge
+      return estimate == .oldestPossible ? nil : factorVerificationAge
     }
-    let elapsedMinutes = Int(max(0, now.timeIntervalSince(issuedAt)) / 60)
+    let elapsedSeconds = max(0, now.timeIntervalSince(issuedAt))
+    let elapsedMinutes = switch estimate {
+    case .roundedDown:
+      Int(elapsedSeconds / 60)
+    case .oldestPossible:
+      oldestPossibleExtraMinutes(elapsedSeconds: elapsedSeconds)
+    }
     guard elapsedMinutes > 0 else {
       return factorVerificationAge
     }
@@ -316,6 +335,13 @@ enum SessionAuthorization {
       age >= 0 ? age + elapsedMinutes : age
     }
   }
+}
+
+/// Clerk's backend floors fva to whole minutes when it issues the token, so a real age is under
+/// (fva + 1) minutes plus the time since iat. Rounding that time up to whole minutes makes
+/// `afterMinutes > fva + extra` hold exactly when that bound is within afterMinutes.
+private func oldestPossibleExtraMinutes(elapsedSeconds: TimeInterval) -> Int {
+  (59 + Int(elapsedSeconds.rounded(.up))) / 60
 }
 
 private enum SessionAuthorizationError: Error {
