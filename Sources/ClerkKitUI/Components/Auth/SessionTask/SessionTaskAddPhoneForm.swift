@@ -17,7 +17,7 @@ struct SessionTaskAddPhoneForm: View {
   @FocusState private var isFocused: Bool
 
   var onBeginSubmit: (() -> Void)?
-  var onError: (() -> Void)?
+  var onError: ((any Error) -> Void)?
   let token: AuthFlowPresentationToken
   let onPhoneNumberCreated: (PhoneNumber) async throws -> Void
 
@@ -86,7 +86,7 @@ struct SessionTaskAddPhoneForm: View {
       guard clerk.authFlowPresentationIsCurrent(token) else { return }
       try await onPhoneNumberCreated(newPhoneNumber)
     } catch {
-      onError?()
+      onError?(error)
       if error.isUserCancelledError { return }
       self.error = error
       ClerkLogger.error("Failed to add phone number", error: error)
