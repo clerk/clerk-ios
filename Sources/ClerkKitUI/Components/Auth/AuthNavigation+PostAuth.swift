@@ -48,6 +48,15 @@ extension AuthNavigation {
     return true
   }
 
+  @discardableResult
+  func appendPostAuthDestination(
+    _ destination: AuthView.Destination,
+    ifStillCurrent action: Action
+  ) -> Bool {
+    guard isCurrent(action) else { return false }
+    return appendPostAuthDestination(destination)
+  }
+
   func routeToBiometricCredentialEnrollment(
     token: AuthFlowPresentationToken,
     biometryDisplayName: BiometryDisplayName

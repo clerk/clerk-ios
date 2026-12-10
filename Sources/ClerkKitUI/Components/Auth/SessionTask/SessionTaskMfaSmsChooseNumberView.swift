@@ -19,6 +19,7 @@ struct SessionTaskMfaSmsChooseNumberView: View {
   @State private var addPhoneNumberIsPresented = false
   @State private var isReservingForSecondFactor = false
   @State private var selectedPhoneNumberId: String?
+  @State private var phoneSubmitAction: AuthNavigation.Action?
 
   let token: AuthFlowPresentationToken
 
@@ -97,9 +98,13 @@ struct SessionTaskMfaSmsChooseNumberView: View {
 
   private var addPhoneContent: some View {
     SessionTaskAddPhoneForm(
-      onBeginSubmit: { isSubmittingPhone = true },
+      onBeginSubmit: {
+        isSubmittingPhone = true
+        phoneSubmitAction = navigation.beginAction()
+      },
       onError: { error in
         isSubmittingPhone = false
+        if let phoneSubmitAction, !navigation.isCurrent(phoneSubmitAction) { return }
         if Self.chooserPresentsAddPhoneError(
           error,
           hasAvailablePhoneNumbers: !availablePhoneNumbers.isEmpty,
@@ -119,8 +124,10 @@ struct SessionTaskMfaSmsChooseNumberView: View {
         }
         guard clerk.authFlowPresentationIsCurrent(token) else { return }
         codeLimiter.recordCodeSent(for: newPhoneNumber.phoneNumber)
+        guard let phoneSubmitAction else { return }
         navigation.appendPostAuthDestination(
-          .taskVerifySms(phoneNumber: newPhoneNumber, token: token)
+          .taskVerifySms(phoneNumber: newPhoneNumber, token: token),
+          ifStillCurrent: phoneSubmitAction
         )
       }
     )
@@ -137,6 +144,9 @@ struct SessionTaskMfaSmsChooseNumberView: View {
       VStack(spacing: 12) {
         ForEach(availablePhoneNumbers) { phoneNumber in
           Button {
+            if selectedPhoneNumberId != phoneNumber.id {
+              navigation.invalidatePendingActions()
+            }
             selectedPhoneNumberId = phoneNumber.id
           } label: {
             AddMfaSmsRow(
@@ -160,6 +170,7 @@ struct SessionTaskMfaSmsChooseNumberView: View {
       .padding(.bottom, 24)
 
       Button {
+        navigation.invalidatePendingActions()
         addPhoneNumberIsPresented = true
       } label: {
         Text("Add phone number", bundle: .module)
@@ -182,6 +193,7 @@ struct SessionTaskMfaSmsChooseNumberView: View {
 
   private func continueWithPhoneNumber(_ phoneNumber: PhoneNumber) async {
     guard clerk.authFlowPresentationIsCurrent(token) else { return }
+    let action = navigation.beginAction()
     if phoneNumber.verification?.status == .verified {
       isReservingForSecondFactor = true
       do {
@@ -201,8 +213,9 @@ struct SessionTaskMfaSmsChooseNumberView: View {
       } catch {
         isReservingForSecondFactor = false
         if error.isUserCancelledError { return }
-        self.error = error
         ClerkLogger.error("Failed to reserve phone number for second factor", error: error)
+        guard navigation.isCurrent(action) else { return }
+        self.error = error
       }
     } else {
       do {
@@ -210,11 +223,13 @@ struct SessionTaskMfaSmsChooseNumberView: View {
         guard clerk.authFlowPresentationIsCurrent(token) else { return }
         codeLimiter.recordCodeSent(for: phoneNumber.phoneNumber)
         navigation.appendPostAuthDestination(
-          .taskVerifySms(phoneNumber: phoneNumber, token: token)
+          .taskVerifySms(phoneNumber: phoneNumber, token: token),
+          ifStillCurrent: action
         )
       } catch {
-        self.error = error
         ClerkLogger.error("Failed to send SMS code", error: error)
+        guard navigation.isCurrent(action) else { return }
+        self.error = error
       }
     }
   }
