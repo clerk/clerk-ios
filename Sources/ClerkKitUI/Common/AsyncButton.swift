@@ -10,6 +10,7 @@ import SwiftUI
 
 struct AsyncButton<Label: View>: View {
   @Environment(\.authFlowRequestOwnerId) private var authFlowRequestOwnerId
+  @Environment(\.isEnabled) private var isEnabled
   @State private var isRunning = false
 
   let role: ButtonRole?
@@ -17,6 +18,7 @@ struct AsyncButton<Label: View>: View {
   let label: (_ isRunning: Bool) -> Label
 
   var onIsRunningChanged: ((Bool) -> Void)?
+  var runRequests = 0
 
   init(
     role: ButtonRole? = nil,
@@ -30,21 +32,28 @@ struct AsyncButton<Label: View>: View {
 
   var body: some View {
     Button(role: role) {
-      Task {
-        if isRunning { return }
-        isRunning = true
-        defer { isRunning = false }
-        await AuthFlowRequestScope.withOwner(
-          authFlowRequestOwnerId,
-          operation: action
-        )
-      }
+      run()
     } label: {
       label(isRunning)
     }
     .animation(.default, value: isRunning)
     .onChange(of: isRunning) {
       onIsRunningChanged?($1)
+    }
+    .onChange(of: runRequests) {
+      if isEnabled { run() }
+    }
+  }
+
+  private func run() {
+    Task {
+      if isRunning { return }
+      isRunning = true
+      defer { isRunning = false }
+      await AuthFlowRequestScope.withOwner(
+        authFlowRequestOwnerId,
+        operation: action
+      )
     }
   }
 }
@@ -53,6 +62,12 @@ extension AsyncButton {
   func onIsRunningChanged(_ action: @escaping (Bool) -> Void) -> Self {
     var view = self
     view.onIsRunningChanged = action
+    return view
+  }
+
+  func runs(onChangeOf requests: Int) -> Self {
+    var view = self
+    view.runRequests = requests
     return view
   }
 }

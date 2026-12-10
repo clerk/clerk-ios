@@ -16,6 +16,7 @@ struct SignUpCollectFieldView: View {
 
   @State private var error: Error?
   @State private var usernameForPasswordKeeper = ""
+  @State private var returnKeySubmits = 0
 
   @FocusState private var isFocused: Bool
 
@@ -135,12 +136,14 @@ struct SignUpCollectFieldView: View {
             .onAppear {
               isFocused = true
             }
+            .onSubmit { returnKeySubmits += 1 }
 
             AsyncButton {
               await updateSignUp()
             } label: { isRunning in
               ContinueButtonLabelView(isActive: isRunning)
             }
+            .runs(onChangeOf: returnKeySubmits)
             .buttonStyle(.primary())
             .disabled(continueIsDisabled)
             .accessibilityIdentifier(ClerkAccessibilityIdentifiers.Auth.SignUp.continueButton)

@@ -24,6 +24,7 @@ struct AuthStartView: View {
 
   @State private var fieldError: Error?
   @State private var generalError: Error?
+  @State private var returnKeySubmits = 0
   @State private var automaticPasskeySignInTask: Task<Void, Never>?
   @State private var automaticPasskeySignInTaskGeneration = 0
   @State private var automaticPasskeySignInRestartID = 0
@@ -379,6 +380,7 @@ extension AuthStartView {
   private var identifierInputSection: some View {
     VStack(spacing: 4) {
       identifierField
+        .onSubmit { returnKeySubmits += 1 }
       fieldErrorView
     }
   }
@@ -436,6 +438,7 @@ extension AuthStartView {
     } label: { isRunning in
       ContinueButtonLabelView(isActive: isRunning)
     }
+    .runs(onChangeOf: returnKeySubmits)
     .buttonStyle(.primary())
     .disabled(activeIdentifier.isEmpty)
     .accessibilityIdentifier(ClerkAccessibilityIdentifiers.Auth.Start.continueButton)

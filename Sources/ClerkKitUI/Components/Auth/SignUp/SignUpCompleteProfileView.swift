@@ -16,6 +16,7 @@ struct SignUpCompleteProfileView: View {
 
   @State private var error: Error?
   @State private var safariSheetItem: SafariSheetItem?
+  @State private var returnKeySubmits = 0
   @FocusState private var focused: Field?
 
   enum Field: CaseIterable {
@@ -115,6 +116,7 @@ struct SignUpCompleteProfileView: View {
           } label: { isRunning in
             ContinueButtonLabelView(isActive: isRunning)
           }
+          .runs(onChangeOf: returnKeySubmits)
           .buttonStyle(.primary())
           .disabled(continueIsDisabled)
           .accessibilityIdentifier(ClerkAccessibilityIdentifiers.Auth.SignUp.completeProfileContinueButton)
@@ -218,6 +220,7 @@ extension SignUpCompleteProfileView {
       focused = nextField
     } else {
       focused = nil
+      returnKeySubmits += 1
     }
   }
 

@@ -20,6 +20,7 @@ struct SignInSetNewPasswordView: View {
   @State private var identifier = ""
   @State private var signOutOfOtherDevices = false
   @State private var fieldError: Error?
+  @State private var returnKeySubmits = 0
   @FocusState private var focusedField: Field?
 
   var signIn: SignIn? {
@@ -76,6 +77,7 @@ struct SignInSetNewPasswordView: View {
           .autocorrectionDisabled()
           .accessibilityIdentifier(ClerkAccessibilityIdentifiers.Auth.SessionTask.ResetPassword.newPassword)
           .focused($focusedField, equals: .new)
+          .onSubmit { focusedField = .confirm }
           .hiddenTextField(text: $identifier, textContentType: .username)
           .onFirstAppear {
             focusedField = .new
@@ -99,6 +101,7 @@ struct SignInSetNewPasswordView: View {
             .autocorrectionDisabled()
             .accessibilityIdentifier(ClerkAccessibilityIdentifiers.Auth.SessionTask.ResetPassword.confirmPassword)
             .focused($focusedField, equals: .confirm)
+            .onSubmit { returnKeySubmits += 1 }
 
             if let fieldError {
               ErrorText(error: fieldError, alignment: .leading)
@@ -130,6 +133,7 @@ struct SignInSetNewPasswordView: View {
               SpinnerView(color: theme.colors.primaryForeground)
             }
           }
+          .runs(onChangeOf: returnKeySubmits)
           .buttonStyle(.primary())
           .disabled(resetButtonIsDisabled)
           .accessibilityIdentifier(ClerkAccessibilityIdentifiers.Auth.SessionTask.ResetPassword.submitButton)
