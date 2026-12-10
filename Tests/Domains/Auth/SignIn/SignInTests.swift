@@ -667,6 +667,135 @@ struct SignInTests {
   }
 
   @Test
+  func overlappingSendEmailLinksStoreTheVerifierForTheChallengeTheServerKept() async throws {
+    let store = useKeychain(InMemoryKeychain())
+    let server = EmailLinkPrepareServer()
+    let signIn = emailLinkSignIn()
+    transport.stubSignInPrepareFirstFactor { _, body in
+      await server.prepare(body)
+      return signIn
+    }
+
+    try await server.overlap {
+      _ = try await signIn.sendEmailLink(emailAddressId: "ema_b")
+    } with: {
+      _ = try await signIn.sendEmailLink(emailAddressId: "ema_a")
+    }
+
+    #expect(server.receivedChallenges.count == 2)
+    let pendingFlow = try #require(try store.load())
+    #expect(PKCE.challenge(for: pendingFlow.codeVerifier) == server.keptChallenge)
+  }
+
+  @Test
+  func overlappingSendMfaEmailLinksStoreTheVerifierForTheChallengeTheServerKept() async throws {
+    let store = useKeychain(InMemoryKeychain())
+    let server = EmailLinkPrepareServer()
+    let signIn = emailLinkSignIn()
+    transport.stubSignInPrepareSecondFactor { _, body in
+      await server.prepare(body)
+      return signIn
+    }
+
+    try await server.overlap {
+      _ = try await signIn.sendMfaEmailLink(emailAddressId: "ema_b")
+    } with: {
+      _ = try await signIn.sendMfaEmailLink(emailAddressId: "ema_a")
+    }
+
+    #expect(server.receivedChallenges.count == 2)
+    let pendingFlow = try #require(try store.load())
+    #expect(PKCE.challenge(for: pendingFlow.codeVerifier) == server.keptChallenge)
+  }
+
+  @Test
+  func sendEmailLinkWaitingBehindARejectedPrepareStoresItsOwnVerifier() async throws {
+    let store = useKeychain(InMemoryKeychain())
+    try store.save(kind: .signIn, flowId: "sign_in_123", codeVerifier: "earlier_verifier")
+    let server = EmailLinkPrepareServer()
+    let signIn = emailLinkSignIn()
+    transport.stubSignInPrepareFirstFactor { _, body in
+      await server.prepare(body)
+      if server.receivedChallenges.first == body?["code_challenge"]?.stringValue {
+        throw ClerkAPIError(code: "verification_code_rate_limit_exceeded", statusCode: 429)
+      }
+      return signIn
+    }
+
+    try await server.overlap {
+      await #expect(throws: ClerkAPIError.self) {
+        try await signIn.sendEmailLink(emailAddressId: "ema_b")
+      }
+    } with: {
+      _ = try await signIn.sendEmailLink(emailAddressId: "ema_a")
+    }
+
+    let pendingFlow = try #require(try store.load())
+    #expect(PKCE.challenge(for: pendingFlow.codeVerifier) == server.receivedChallenges.last)
+  }
+
+  @Test(arguments: [false, true])
+  func sendEmailLinkWaitingForAnEarlierSendIsDroppedByAKeychainClear(signedIn: Bool) async throws {
+    let store = useKeychain(InMemoryKeychain())
+    Clerk.shared.client = nil
+    if signedIn {
+      try Clerk.shared.seedIdentity(deviceToken: "token", client: .mock)
+    }
+    let server = EmailLinkPrepareServer()
+    let signIn = emailLinkSignIn()
+    transport.stubSignInPrepareFirstFactor { _, body in
+      await server.prepare(body)
+      return signIn
+    }
+
+    let firstSend = Task { try await signIn.sendEmailLink() }
+    #expect(await server.waitForPrepares(1))
+    let queuedSend = Task { try await signIn.sendEmailLink() }
+    try await Task.sleep(for: .milliseconds(50))
+
+    try await Clerk.clearAllKeychainItemsAndWait()
+    server.releaseFirstPrepare()
+    _ = try await firstSend.value
+
+    await #expect(throws: CancellationError.self) {
+      try await queuedSend.value
+    }
+    #expect(server.receivedChallenges.count == 1)
+    #expect(try store.load() == nil)
+  }
+
+  @Test
+  func cancellingASendEmailLinkWaitingForAnEarlierSendLetsLaterSendsRun() async throws {
+    let store = useKeychain(InMemoryKeychain())
+    let server = EmailLinkPrepareServer()
+    let signIn = emailLinkSignIn()
+    transport.stubSignInPrepareFirstFactor { _, body in
+      await server.prepare(body)
+      return signIn
+    }
+
+    let firstSend = Task { try await signIn.sendEmailLink() }
+    #expect(await server.waitForPrepares(1))
+    let cancelledSend = Task { try await signIn.sendEmailLink() }
+    try await Task.sleep(for: .milliseconds(50))
+    cancelledSend.cancel()
+
+    let cancelledResult = await result(of: cancelledSend, unblockingOnTimeout: server.releaseFirstPrepare)
+    #expect(throws: CancellationError.self) {
+      try cancelledResult.get()
+    }
+    #expect(server.receivedChallenges.count == 1)
+
+    server.releaseFirstPrepare()
+    _ = try await firstSend.value
+    _ = try await signIn.sendEmailLink()
+
+    #expect(server.receivedChallenges.count == 2)
+    let pendingFlow = try #require(try store.load())
+    #expect(PKCE.challenge(for: pendingFlow.codeVerifier) == server.keptChallenge)
+  }
+
+  @Test
   func sendEmailLinkThrowsServerRejectionAndDropsNewFlowWhenRestoringEarlierFlowFails() async throws {
     let store = useKeychain(SetFailingAfterWritesKeychain(allowedWrites: 2))
     try store.save(kind: .signIn, flowId: "sign_in_123", codeVerifier: "earlier_verifier", authFlowOwnerId: UUID())

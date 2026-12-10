@@ -971,6 +971,47 @@ struct ClerkReconfigureTests {
   }
 
   @Test
+  func emailLinkSendWaitingForAnEarlierSendDoesNotRunAfterReconfigure() async throws {
+    let keychain = InMemoryKeychain()
+    let transport = FakeTransport.mockDefaults()
+    let server = EmailLinkPrepareServer()
+    let signIn = SignIn(
+      id: "sign_in_123",
+      status: .needsFirstFactor,
+      identifier: "test@example.com",
+      supportedFirstFactors: [Factor(strategy: .emailLink, emailAddressId: "ema_123", safeIdentifier: "test@example.com")]
+    )
+    transport.stubSignInPrepareFirstFactor { _, body in
+      await server.prepare(body)
+      return signIn
+    }
+    Clerk.shared.dependencies = MockDependencyContainer(
+      apiClient: createMockAPIClient(runtimeScope: Clerk.shared.runtimeScope),
+      transport: transport,
+      keychain: keychain,
+      telemetryCollector: Clerk.shared.dependencies.telemetryCollector
+    )
+
+    let firstSend = Task { try await signIn.sendEmailLink() }
+    #expect(await server.waitForPrepares(1))
+    let queuedSend = Task { try await signIn.sendEmailLink() }
+    try await Task.sleep(for: .milliseconds(50))
+
+    let reconfigured = try await Clerk.reconfigure(
+      publishableKey: publishableKey(for: "email-link-queue.clerk.example.com")
+    )
+    defer { reconfigured.cleanupManagers() }
+    server.releaseFirstPrepare()
+    _ = await firstSend.result
+
+    await #expect(throws: CancellationError.self) {
+      try await queuedSend.value
+    }
+    #expect(server.receivedChallenges.count == 1)
+    #expect(try keychain.data(forKey: ClerkKeychainKey.pendingMagicLinkFlow.rawValue) == nil)
+  }
+
+  @Test
   func authEventsStreamRemainsUsableAfterReconfigure() async throws {
     Clerk.shared.client = .mock
 

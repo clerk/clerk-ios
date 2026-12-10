@@ -108,13 +108,6 @@ public struct SignUp: Codable, Sendable, Equatable {
 }
 
 extension SignUp {
-  @MainActor
-  private var magicLinkStore: MagicLinkStore {
-    get throws {
-      try Clerk.currentDependencies.magicLinkStore
-    }
-  }
-
   /// This method is used to update the current sign-up.
   ///
   /// This method is used to modify the details of an ongoing sign-up process.
@@ -172,14 +165,15 @@ extension SignUp {
       throw ClerkClientError(message: "Redirect URI is missing. Unable to start email link sign-up verification.", localizationBundle: .module)
     }
 
+    let origin = try MagicLinkSendOrigin()
     let pkcePair = try PKCE.generatePair()
-    return try await magicLinkStore.replacingPendingFlow(
+    return try await origin.store.replacingPendingFlow(
       kind: .signUp,
       flowId: id,
       codeVerifier: pkcePair.verifier,
-      authFlowOwnerId: AuthFlowRequestScope.ownerId
+      startedIn: origin
     ) {
-      try await Clerk.currentDependencies.transport.send(SignUpAPI.prepareVerification(
+      try await origin.transport.send(SignUpAPI.prepareVerification(
         signUpId: id,
         params: .init(
           strategy: .emailLink,

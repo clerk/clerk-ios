@@ -157,6 +157,29 @@ struct SignUpTests {
   }
 
   @Test
+  func overlappingSendEmailLinksStoreTheVerifierForTheChallengeTheServerKept() async throws {
+    let signUp = SignUp.mock
+    let server = EmailLinkPrepareServer()
+    transport.stub(SignUpAPI.prepareVerification(signUpId: FakeTransport.anyPathSegment, params: .init(strategy: .emailLink))) { call in
+      await server.prepare(call.body)
+      return ClientResponse(response: signUp, client: nil)
+    }
+
+    useTransport(keychain: InMemoryKeychain())
+    let magicLinkStore = Clerk.shared.dependencies.magicLinkStore
+
+    try await server.overlap {
+      _ = try await signUp.sendEmailLink()
+    } with: {
+      _ = try await signUp.sendEmailLink()
+    }
+
+    #expect(server.receivedChallenges.count == 2)
+    let pendingFlow = try #require(try magicLinkStore.load())
+    #expect(PKCE.challenge(for: pendingFlow.codeVerifier) == server.keptChallenge)
+  }
+
+  @Test
   func sendEmailCodePreparesEmailCodeVerification() async throws {
     let signUp = SignUp.mock
 

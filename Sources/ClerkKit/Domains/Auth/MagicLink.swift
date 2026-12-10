@@ -125,9 +125,36 @@ struct MagicLinkCallback: Equatable {
   static let requiredParams = Set(Param.allCases.map(\.rawValue))
 }
 
+@MainActor
+struct MagicLinkSendOrigin {
+  let store: MagicLinkStore
+  let transport: any APITransport
+  let authFlowOwnerId: UUID?
+  private let runtime: ClerkRuntimeScope
+  private let keychainClearCount: Int
+
+  init() throws {
+    runtime = Clerk.shared.runtimeScope
+    let clerk = try runtime.requireCurrentClerk()
+    store = clerk.dependencies.magicLinkStore
+    transport = clerk.dependencies.transport
+    authFlowOwnerId = AuthFlowRequestScope.ownerId
+    keychainClearCount = store.keychainClearCount
+  }
+
+  func ensureStillCurrent() throws {
+    _ = try runtime.requireCurrentClerk()
+    guard store.keychainClearCount == keychainClearCount else {
+      throw CancellationError()
+    }
+  }
+}
+
 final class MagicLinkStore {
   private let keychain: any KeychainStorage
   private let ttl: TimeInterval = 10 * 60
+  private let replacements = AsyncSerialQueue()
+  private(set) var keychainClearCount = 0
   private var inMemoryAuthFlowOwnership: (
     flowIdentity: FlowIdentity,
     ownerId: UUID
@@ -135,6 +162,10 @@ final class MagicLinkStore {
 
   init(keychain: any KeychainStorage) {
     self.keychain = keychain
+  }
+
+  func keychainWasCleared() {
+    keychainClearCount += 1
   }
 
   /// Stores the verifier for the active native magic-link flow.
@@ -162,25 +193,28 @@ final class MagicLinkStore {
     kind: PendingMagicLinkFlow.Kind,
     flowId: String,
     codeVerifier: String,
-    authFlowOwnerId: UUID?,
+    startedIn origin: MagicLinkSendOrigin,
     responseKeptEarlierChallenge: (Response) -> Bool = { _ in false },
     prepare: @MainActor () async throws -> Response
   ) async throws -> Response {
-    let earlierFlow = try load()
-    let earlierOwnerId = earlierFlow.flatMap(self.authFlowOwnerId(for:))
-    try save(kind: kind, flowId: flowId, codeVerifier: codeVerifier, authFlowOwnerId: authFlowOwnerId)
+    try await replacements.run {
+      try origin.ensureStillCurrent()
+      let earlierFlow = try load()
+      let earlierOwnerId = earlierFlow.flatMap(self.authFlowOwnerId(for:))
+      try save(kind: kind, flowId: flowId, codeVerifier: codeVerifier, authFlowOwnerId: origin.authFlowOwnerId)
 
-    do {
-      let response = try await prepare()
-      if responseKeptEarlierChallenge(response) {
-        undoReplacement(of: earlierFlow, ownerId: earlierOwnerId, byFlowWith: codeVerifier)
+      do {
+        let response = try await prepare()
+        if responseKeptEarlierChallenge(response) {
+          undoReplacement(of: earlierFlow, ownerId: earlierOwnerId, byFlowWith: codeVerifier)
+        }
+        return response
+      } catch {
+        if serverKeptEarlierChallenge(after: error, kind: kind) {
+          undoReplacement(of: earlierFlow, ownerId: earlierOwnerId, byFlowWith: codeVerifier)
+        }
+        throw error
       }
-      return response
-    } catch {
-      if serverKeptEarlierChallenge(after: error, kind: kind) {
-        undoReplacement(of: earlierFlow, ownerId: earlierOwnerId, byFlowWith: codeVerifier)
-      }
-      throw error
     }
   }
 

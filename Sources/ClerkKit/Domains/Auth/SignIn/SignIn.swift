@@ -86,31 +86,25 @@ typealias OAuthWebAuthentication = @MainActor (
 
 extension SignIn {
   @MainActor
-  private var magicLinkStore: MagicLinkStore {
-    get throws {
-      try Clerk.currentDependencies.magicLinkStore
-    }
-  }
-
-  @MainActor
   private func sendNativeMagicLink(
     redirectUri: String?,
-    prepare: @MainActor (_ redirectUri: String, _ codeChallenge: String) async throws -> SignIn
+    prepare: @MainActor (_ transport: any APITransport, _ redirectUri: String, _ codeChallenge: String) async throws -> SignIn
   ) async throws -> SignIn {
     let resolvedRedirectUri = redirectUri ?? Clerk.shared.options.redirectConfig.redirectUrl
     guard !resolvedRedirectUri.isEmpty else {
       throw ClerkClientError(message: "Redirect URI is missing. Unable to start email link sign-in.", localizationBundle: .module)
     }
 
+    let origin = try MagicLinkSendOrigin()
     let pkcePair = try PKCE.generatePair()
-    return try await magicLinkStore.replacingPendingFlow(
+    return try await origin.store.replacingPendingFlow(
       kind: .signIn,
       flowId: id,
       codeVerifier: pkcePair.verifier,
-      authFlowOwnerId: AuthFlowRequestScope.ownerId,
+      startedIn: origin,
       responseKeptEarlierChallenge: { $0.status.isUnknown },
       prepare: {
-        try await prepare(resolvedRedirectUri, pkcePair.challenge)
+        try await prepare(origin.transport, resolvedRedirectUri, pkcePair.challenge)
       }
     )
   }
@@ -163,8 +157,8 @@ extension SignIn {
       throw ClerkClientError(message: "Email link sign-in is not available for this sign-in.", localizationBundle: .module)
     }
 
-    return try await sendNativeMagicLink(redirectUri: redirectUri) { resolvedRedirectUri, codeChallenge in
-      try await Clerk.currentDependencies.transport.send(SignInAPI.prepareFirstFactor(
+    return try await sendNativeMagicLink(redirectUri: redirectUri) { transport, resolvedRedirectUri, codeChallenge in
+      try await transport.send(SignInAPI.prepareFirstFactor(
         signInId: id,
         params: .init(
           strategy: .emailLink,
@@ -402,8 +396,8 @@ extension SignIn {
       throw ClerkClientError(message: "Email link sign-in is not available for this sign-in.", localizationBundle: .module)
     }
 
-    return try await sendNativeMagicLink(redirectUri: redirectUri) { resolvedRedirectUri, codeChallenge in
-      try await Clerk.currentDependencies.transport.send(SignInAPI.prepareSecondFactor(
+    return try await sendNativeMagicLink(redirectUri: redirectUri) { transport, resolvedRedirectUri, codeChallenge in
+      try await transport.send(SignInAPI.prepareSecondFactor(
         signInId: id,
         params: .init(
           strategy: .emailLink,
