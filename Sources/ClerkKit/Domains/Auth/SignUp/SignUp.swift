@@ -257,31 +257,21 @@ extension SignUp {
 
   @discardableResult @MainActor
   func handleRedirectCallbackUrl(_ url: URL) async throws -> TransferFlowResult {
-    if let nonce = ExternalAuthUtils.nonceFromCallbackUrl(url: url) {
-      let updatedSignUp = try await reload(rotatingTokenNonce: nonce)
-      if let verification = updatedSignUp.verifications.first(where: { $0.key == "external_account" })?.value,
+    let signUp = try await reload(rotatingTokenNonce: ExternalAuthUtils.nonceFromCallbackUrl(url: url))
+    let result = try await signUp.handleTransferFlow()
+    switch result {
+    case .signIn(let signIn):
+      if let error = signIn.firstFactorVerification?.error {
+        throw error
+      }
+    case .signUp(let signUp):
+      if let verification = signUp.verifications.first(where: { $0.key == "external_account" })?.value,
          let error = verification.error
       {
         throw error
       }
-      return .signUp(updatedSignUp)
-    } else {
-      let signUp = try await reload()
-      let result = try await signUp.handleTransferFlow()
-      switch result {
-      case .signIn(let signIn):
-        if let error = signIn.firstFactorVerification?.error {
-          throw error
-        }
-      case .signUp(let signUp):
-        if let verification = signUp.verifications.first(where: { $0.key == "external_account" })?.value,
-           let error = verification.error
-        {
-          throw error
-        }
-      }
-      return result
     }
+    return result
   }
 
   @discardableResult @MainActor

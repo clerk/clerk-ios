@@ -1493,6 +1493,78 @@ struct SignInTests {
     }
   }
 
+  @Test
+  func redirectCallbackWithNonceTransfersToSignUpWhenTheExternalAccountIsNotFound() async throws {
+    let metadata: JSON = ["plan": "pro"]
+    let signIn = SignIn.mock
+    var reloadedSignIn = SignIn.mock
+    reloadedSignIn.firstFactorVerification = Verification(
+      status: .transferable,
+      error: ClerkAPIError(code: "external_account_not_found", message: "The External Account was not found.")
+    )
+
+    let getCaptured = LockIsolated<(String, String?)?>(nil)
+    transport.stubSignInGet { id, nonce in
+      getCaptured.setValue((id, nonce))
+      return reloadedSignIn
+    }
+
+    let createCaptured = LockIsolated<JSON?>(nil)
+    transport.stubSignUpCreate { params in
+      createCaptured.setValue(params)
+      return .mock
+    }
+
+    configureTransport()
+
+    let callbackURL = try #require(URL(string: "myapp://callback?rotating_token_nonce=test_nonce"))
+    let result = try await signIn.handleRedirectCallbackUrl(
+      callbackURL,
+      transferable: true,
+      unsafeMetadata: metadata
+    )
+
+    let getParams = try #require(getCaptured.value)
+    #expect(getParams.0 == signIn.id)
+    #expect(getParams.1 == "test_nonce")
+
+    let createParams = try #require(createCaptured.value)
+    #expect(createParams["transfer"]?.boolValue == true)
+    #expect(createParams["unsafe_metadata"] == metadata)
+
+    switch result {
+    case .signUp(let signUp):
+      #expect(signUp == .mock)
+    case .signIn:
+      Issue.record("Expected sign-up result.")
+    }
+  }
+
+  @Test
+  func redirectCallbackWithNonceThrowsTheVerificationErrorWhenNotTransferable() async throws {
+    let signIn = SignIn.mock
+    var reloadedSignIn = SignIn.mock
+    reloadedSignIn.firstFactorVerification = Verification(
+      status: .transferable,
+      error: ClerkAPIError(code: "external_account_not_found", message: "The External Account was not found.")
+    )
+    transport.stubSignInGet { _, _ in reloadedSignIn }
+
+    let signUpCreated = LockIsolated(false)
+    transport.stubSignUpCreate { _ in
+      signUpCreated.setValue(true)
+      return .mock
+    }
+
+    configureTransport()
+
+    let callbackURL = try #require(URL(string: "myapp://callback?rotating_token_nonce=test_nonce"))
+    await #expect(throws: ClerkAPIError.self) {
+      try await signIn.handleRedirectCallbackUrl(callbackURL, transferable: false)
+    }
+    #expect(signUpCreated.value == false)
+  }
+
   struct ReloadScenario: Codable, Equatable {
     let rotatingTokenNonce: String?
   }

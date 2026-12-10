@@ -253,4 +253,74 @@ struct SignUpTests {
     #expect(call.path == "/v1/client/sign_ups/\(signUp.id)")
     #expect(call.query.first { $0.name == "rotating_token_nonce" }?.value == scenario.rotatingTokenNonce)
   }
+
+  @Test
+  func redirectCallbackWithNonceTransfersToSignInWhenTheExternalAccountExists() async throws {
+    let signUp = SignUp.mock
+    var reloadedSignUp = SignUp.mock
+    reloadedSignUp.verifications = [
+      "external_account": Verification(
+        status: .transferable,
+        error: ClerkAPIError(code: "external_account_exists", message: "This external account already exists.")
+      ),
+    ]
+
+    let getCaptured = LockIsolated<(String, String?)?>(nil)
+    transport.stubSignUpGet { id, nonce in
+      getCaptured.setValue((id, nonce))
+      return reloadedSignUp
+    }
+
+    let createCaptured = LockIsolated<JSON?>(nil)
+    transport.stubSignInCreate { params in
+      createCaptured.setValue(params)
+      return .mock
+    }
+
+    useTransport()
+
+    let callbackURL = try #require(URL(string: "myapp://callback?rotating_token_nonce=test_nonce"))
+    let result = try await signUp.handleRedirectCallbackUrl(callbackURL)
+
+    let getParams = try #require(getCaptured.value)
+    #expect(getParams.0 == signUp.id)
+    #expect(getParams.1 == "test_nonce")
+    #expect(createCaptured.value?["transfer"]?.boolValue == true)
+
+    switch result {
+    case .signIn(let signIn):
+      #expect(signIn == .mock)
+    case .signUp:
+      Issue.record("Expected sign-in result.")
+    }
+  }
+
+  @Test
+  func redirectCallbackWithNonceThrowsTheExternalAccountError() async throws {
+    let signUp = SignUp.mock
+    var reloadedSignUp = SignUp.mock
+    reloadedSignUp.verifications = [
+      "external_account": Verification(
+        status: .failed,
+        error: ClerkAPIError(code: "oauth_access_denied", message: "Access denied.")
+      ),
+    ]
+    transport.stubSignUpGet { _, _ in reloadedSignUp }
+
+    useTransport()
+
+    let callbackURL = try #require(URL(string: "myapp://callback?rotating_token_nonce=test_nonce"))
+    await #expect(throws: ClerkAPIError.self) {
+      try await signUp.handleRedirectCallbackUrl(callbackURL)
+    }
+  }
+}
+
+extension FakeTransport {
+  fileprivate func stubSignUpGet(_ get: @escaping @MainActor (_ signUpId: String, _ rotatingTokenNonce: String?) async throws -> SignUp) {
+    stub(SignUpAPI.get(signUpId: FakeTransport.anyPathSegment, params: .init())) { call in
+      let nonce = call.query.first { $0.name == "rotating_token_nonce" }?.value
+      return try await ClientResponse(response: get(String(call.path.split(separator: "/")[3]), nonce), client: nil)
+    }
+  }
 }

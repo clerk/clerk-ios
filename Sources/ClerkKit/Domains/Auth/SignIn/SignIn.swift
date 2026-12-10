@@ -839,38 +839,30 @@ extension SignIn {
     transferable: Bool = true,
     unsafeMetadata: JSON? = nil
   ) async throws -> TransferFlowResult {
-    if let nonce = ExternalAuthUtils.nonceFromCallbackUrl(url: url) {
-      let updatedSignIn = try await reload(rotatingTokenNonce: nonce)
-      if let error = updatedSignIn.firstFactorVerification?.error {
+    let signIn = try await reload(rotatingTokenNonce: ExternalAuthUtils.nonceFromCallbackUrl(url: url))
+    if signIn.status.isUnknown {
+      if !(transferable && signIn.needsTransferToSignUp), let error = signIn.firstFactorVerification?.error {
         throw error
       }
-      return .signIn(updatedSignIn)
-    } else {
-      let signIn = try await reload()
-      if signIn.status.isUnknown {
-        if !(transferable && signIn.needsTransferToSignUp), let error = signIn.firstFactorVerification?.error {
-          throw error
-        }
-        return .signIn(signIn)
-      }
-      let result = try await signIn.handleTransferFlow(
-        transferable: transferable,
-        unsafeMetadata: unsafeMetadata
-      )
-      switch result {
-      case .signIn(let signIn):
-        if let error = signIn.firstFactorVerification?.error {
-          throw error
-        }
-      case .signUp(let signUp):
-        if let verification = signUp.verifications.first(where: { $0.key == "external_account" })?.value,
-           let error = verification.error
-        {
-          throw error
-        }
-      }
-      return result
+      return .signIn(signIn)
     }
+    let result = try await signIn.handleTransferFlow(
+      transferable: transferable,
+      unsafeMetadata: unsafeMetadata
+    )
+    switch result {
+    case .signIn(let signIn):
+      if let error = signIn.firstFactorVerification?.error {
+        throw error
+      }
+    case .signUp(let signUp):
+      if let verification = signUp.verifications.first(where: { $0.key == "external_account" })?.value,
+         let error = verification.error
+      {
+        throw error
+      }
+    }
+    return result
   }
 
   @MainActor
