@@ -83,16 +83,18 @@ struct ReverificationNewPasswordView: View {
             }
           }
 
-          Toggle(isOn: $flow.signOutOfOtherSessions) {
-            Text("Sign out of all other devices", bundle: .module)
+          if !flow.callerChoseNewPassword {
+            Toggle(isOn: $flow.signOutOfOtherSessions) {
+              Text("Sign out of all other devices", bundle: .module)
+            }
+            .font(theme.fonts.body)
+            .foregroundStyle(theme.colors.foreground)
+            .tint(theme.colors.primary)
+            .padding(.horizontal, 16)
+            .padding(.vertical, 8)
+            .background(theme.colors.muted)
+            .clipShape(.rect(cornerRadius: theme.design.borderRadius))
           }
-          .font(theme.fonts.body)
-          .foregroundStyle(theme.colors.foreground)
-          .tint(theme.colors.primary)
-          .padding(.horizontal, 16)
-          .padding(.vertical, 8)
-          .background(theme.colors.muted)
-          .clipShape(.rect(cornerRadius: theme.design.borderRadius))
 
           Button {
             focusedField = nil

@@ -50,7 +50,7 @@ struct ReverificationPasswordView: View {
             }
 
             if let fieldError {
-              ErrorText(error: fieldError, alignment: .leading)
+              fieldErrorText(fieldError)
                 .font(theme.fonts.subheadline)
                 .transition(.blurReplace.animation(.default.speed(2)))
                 .id(fieldError.localizedDescription)
@@ -59,9 +59,11 @@ struct ReverificationPasswordView: View {
 
           if let passwordResetReason, let resetFactor = flow.resetPasswordFactor {
             Button {
-              flow.path.append(.newPassword(resetFactor: resetFactor, reason: passwordResetReason))
+              flow.startPasswordReset(with: resetFactor, reason: passwordResetReason)
             } label: {
-              Text("Reset password", bundle: .module)
+              resetButtonLabel(resetFactor: resetFactor)
+                .lineLimit(1)
+                .truncationMode(.middle)
                 .frame(maxWidth: .infinity)
             }
             .buttonStyle(.primary())
@@ -95,6 +97,34 @@ struct ReverificationPasswordView: View {
       if passwordResetReason != nil {
         fieldError = nil
       }
+    }
+  }
+
+  private var savingNewPasswordReason: ReverificationFlow.PasswordResetReason? {
+    guard flow.resetsWithCallersPassword, flow.resetPasswordFactor != nil else { return nil }
+    return passwordResetReason
+  }
+
+  private func fieldErrorText(_ fieldError: Error) -> ErrorText {
+    switch savingNewPasswordReason {
+    case .pwned:
+      ErrorText(text: Text("Your current password was found in a data breach. Confirm it's you to save your new password.", bundle: .module), alignment: .leading)
+    case .compromised:
+      ErrorText(text: Text("Your current password can't be used anymore. Confirm it's you to save your new password.", bundle: .module), alignment: .leading)
+    case nil:
+      ErrorText(error: fieldError, alignment: .leading)
+    }
+  }
+
+  @ViewBuilder
+  private func resetButtonLabel(resetFactor: Factor) -> some View {
+    let identifier = resetFactor.safeIdentifier ?? ""
+    if !flow.resetsWithCallersPassword {
+      Text("Reset password", bundle: .module)
+    } else if resetFactor.strategy == .resetPasswordPhoneCode {
+      Text("Send SMS code to \(identifier.formattedAsPhoneNumberIfPossible)", bundle: .module)
+    } else {
+      Text("Email code to \(identifier)", bundle: .module)
     }
   }
 

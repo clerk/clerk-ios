@@ -535,6 +535,18 @@ struct ReverifierTests {
   }
 
   @Test
+  func aSheetOnAnotherSessionGetsNoCallerPassword() {
+    let request = ReverificationRequest(
+      level: .firstFactor,
+      identity: ClerkSignedInIdentity(clientId: "client_a", sessionId: "sess_a"),
+      callerPasswordReset: .init(newPassword: "form-password", signOutOfOtherSessions: true)
+    )
+
+    #expect(request.callerPasswordReset(forSheetOn: "sess_b") == nil)
+    #expect(request.callerPasswordReset(forSheetOn: "sess_a") == .init(newPassword: "form-password", signOutOfOtherSessions: true))
+  }
+
+  @Test
   func aVerificationThatCompletesAfterTheUserClosedTheSheetDoesNotCount() async {
     let request = ReverificationRequest(level: .firstFactor)
     request.beginClosing()
