@@ -77,6 +77,7 @@ struct SignInSetNewPasswordView: View {
           .autocorrectionDisabled()
           .accessibilityIdentifier(ClerkAccessibilityIdentifiers.Auth.SessionTask.ResetPassword.newPassword)
           .focused($focusedField, equals: .new)
+          .submitLabel(.next)
           .onSubmit { focusedField = .confirm }
           .hiddenTextField(text: $identifier, textContentType: .username)
           .onFirstAppear {
@@ -101,6 +102,7 @@ struct SignInSetNewPasswordView: View {
             .autocorrectionDisabled()
             .accessibilityIdentifier(ClerkAccessibilityIdentifiers.Auth.SessionTask.ResetPassword.confirmPassword)
             .focused($focusedField, equals: .confirm)
+            .submitLabel(.done)
             .onSubmit { returnKeySubmits += 1 }
 
             if let fieldError {

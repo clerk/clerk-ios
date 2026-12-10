@@ -62,6 +62,7 @@ struct SignInFactorOnePasswordView: View {
             .onFirstAppear {
               isFocused = true
             }
+            .submitLabel(.continue)
             .onSubmit { returnKeySubmits += 1 }
 
             if let fieldError {

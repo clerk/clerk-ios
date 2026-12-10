@@ -136,6 +136,7 @@ struct SignUpCollectFieldView: View {
             .onAppear {
               isFocused = true
             }
+            .submitLabel(.continue)
             .onSubmit { returnKeySubmits += 1 }
 
             AsyncButton {

@@ -380,6 +380,7 @@ extension AuthStartView {
   private var identifierInputSection: some View {
     VStack(spacing: 4) {
       identifierField
+        .submitLabel(.continue)
         .onSubmit { returnKeySubmits += 1 }
       fieldErrorView
     }
