@@ -98,6 +98,17 @@ jobs:
             exit 1
           fi
 
+          package_swift_version="$(sed -nE 's/.*clerk-ios\.git",[[:space:]]*exact:[[:space:]]*"([^"]+)".*/\1/p' "$package_swift_file" | head -n 1)"
+
+          if [ -z "$package_swift_version" ]; then
+            echo "Could not read the clerk-ios exact pin from $package_swift_file"
+            exit 1
+          fi
+
+          if [ "$current_version" = "$IOS_VERSION" ]; then
+            current_version="$package_swift_version"
+          fi
+
           echo "current_version=$current_version" >> "$GITHUB_OUTPUT"
 
           if [ "$current_version" = "$IOS_VERSION" ]; then
