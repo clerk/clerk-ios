@@ -209,7 +209,9 @@ jobs:
           fi
 
           git commit -m "chore($COMMIT_SCOPE): bump clerk-ios to $IOS_VERSION"
-          git push --force-with-lease origin "$BRANCH_NAME"
+
+          remote_sha="$(git ls-remote origin "refs/heads/$BRANCH_NAME" | cut -f1)"
+          git push --force-with-lease="refs/heads/$BRANCH_NAME:$remote_sha" origin "$BRANCH_NAME"
 
           pr_title="chore($COMMIT_SCOPE): bump clerk-ios to $IOS_VERSION"
           pr_body="$(mktemp)"
