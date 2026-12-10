@@ -16,7 +16,6 @@ struct SignInFactorTwoBackupCodeView: View {
 
   @FocusState private var isFocused: Bool
   @State private var fieldError: Error?
-  @State private var returnKeySubmits = 0
 
   var signIn: SignIn? {
     clerk.auth.currentSignIn
@@ -49,8 +48,6 @@ struct SignInFactorTwoBackupCodeView: View {
             .onFirstAppear {
               isFocused = true
             }
-            .submitLabel(.continue)
-            .onSubmit { returnKeySubmits += 1 }
 
             if let fieldError {
               ErrorText(error: fieldError, alignment: .leading)
@@ -65,11 +62,12 @@ struct SignInFactorTwoBackupCodeView: View {
           } label: { isRunning in
             ContinueButtonLabelView(isActive: isRunning)
           }
-          .runs(onChangeOf: returnKeySubmits)
+          .runsOnReturn()
           .buttonStyle(.primary())
           .disabled(authState.signInBackupCode.isEmpty)
           .simultaneousGesture(TapGesture())
         }
+        .submitsOnReturn()
         .padding(.bottom, 16)
 
         if SignInFactorMode.secondFactor.showsUseAnotherMethod(signIn: signIn, currentFactor: factor, socialProviders: []) {

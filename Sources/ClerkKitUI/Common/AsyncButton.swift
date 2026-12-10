@@ -11,6 +11,7 @@ import SwiftUI
 struct AsyncButton<Label: View>: View {
   @Environment(\.authFlowRequestOwnerId) private var authFlowRequestOwnerId
   @Environment(\.isEnabled) private var isEnabled
+  @Environment(\.returnKeySubmissions) private var returnKeySubmissions
   @State private var isRunning = false
 
   let role: ButtonRole?
@@ -18,7 +19,7 @@ struct AsyncButton<Label: View>: View {
   let label: (_ isRunning: Bool) -> Label
 
   var onIsRunningChanged: ((Bool) -> Void)?
-  var runRequests = 0
+  var isReturnKeyAction = false
 
   init(
     role: ButtonRole? = nil,
@@ -40,8 +41,8 @@ struct AsyncButton<Label: View>: View {
     .onChange(of: isRunning) {
       onIsRunningChanged?($1)
     }
-    .onChange(of: runRequests) {
-      if isEnabled { run() }
+    .onChange(of: returnKeySubmissions) {
+      if isReturnKeyAction, isEnabled { run() }
     }
   }
 
@@ -65,9 +66,9 @@ extension AsyncButton {
     return view
   }
 
-  func runs(onChangeOf requests: Int) -> Self {
+  func runsOnReturn() -> Self {
     var view = self
-    view.runRequests = requests
+    view.isReturnKeyAction = true
     return view
   }
 }

@@ -16,7 +16,6 @@ struct SignInFactorOnePasswordView: View {
 
   @FocusState private var isFocused: Bool
   @State private var fieldError: Error?
-  @State private var returnKeySubmits = 0
 
   var signIn: SignIn? {
     clerk.auth.currentSignIn
@@ -62,8 +61,6 @@ struct SignInFactorOnePasswordView: View {
             .onFirstAppear {
               isFocused = true
             }
-            .submitLabel(.continue)
-            .onSubmit { returnKeySubmits += 1 }
 
             if let fieldError {
               ErrorText(error: fieldError, alignment: .leading)
@@ -78,12 +75,13 @@ struct SignInFactorOnePasswordView: View {
           } label: { isRunning in
             ContinueButtonLabelView(isActive: isRunning)
           }
-          .runs(onChangeOf: returnKeySubmits)
+          .runsOnReturn()
           .buttonStyle(.primary())
           .disabled(authState.signInPassword.isEmpty)
           .accessibilityIdentifier(ClerkAccessibilityIdentifiers.Auth.SignIn.continueButton)
           .simultaneousGesture(TapGesture())
         }
+        .submitsOnReturn()
         .padding(.bottom, 16)
 
         SignInPasswordActionsView(

@@ -11,7 +11,7 @@ import Testing
 @Suite(.serialized)
 struct AsyncButtonReturnKeyTests {
   @Test(arguments: [false, true])
-  func returnRunsTheButtonAction(isSecure: Bool) async throws {
+  func returnRunsTheMarkedButtonOnly(isSecure: Bool) async throws {
     let model = FormModel(text: "secret")
     let host = try await ReturnKeyHost(Form(model: model, isSecure: isSecure), isSecure: isSecure)
     defer { host.close() }
@@ -19,6 +19,7 @@ struct AsyncButtonReturnKeyTests {
     try await pressReturn(in: host)
 
     #expect(model.runs == 1)
+    #expect(model.unmarkedRuns == 0)
   }
 
   @Test(arguments: [false, true])
@@ -49,16 +50,54 @@ struct AsyncButtonReturnKeyTests {
     #expect(model.runs == 2)
   }
 
-  private func pressReturn(in host: ReturnKeyHost) async throws {
-    try host.pressReturnInTextField()
+  @Test
+  func returnInAScopedFieldMovesFocusAndReturnInTheLastFieldRunsTheButton() async throws {
+    let model = FormModel(text: "secret")
+    let host = try await ReturnKeyHost(TwoFieldForm(model: model), isSecure: false)
+    defer { host.close() }
+
+    try await pressReturn(in: host, fieldAt: 0)
+    #expect(model.focusedField == .second)
+    #expect(model.runs == 0)
+
+    try await pressReturn(in: host, fieldAt: 1)
+    #expect(model.runs == 1)
+  }
+
+  @Test
+  func returnInTheFormDoesNotReachAnOuterSubmitHandler() async throws {
+    let model = FormModel(text: "secret")
+    let host = try await ReturnKeyHost(
+      Form(model: model, isSecure: false).onSubmit { model.outerSubmissions += 1 },
+      isSecure: false
+    )
+    defer { host.close() }
+
+    try await pressReturn(in: host)
+
+    #expect(model.runs == 1)
+    #expect(model.outerSubmissions == 0)
+  }
+
+  private func pressReturn(in host: ReturnKeyHost, fieldAt index: Int = 0) async throws {
+    try host.pressReturnInTextField(at: index)
     try await host.settle()
+  }
+
+  enum FormField {
+    case first
+    case second
   }
 
   @MainActor
   @Observable
   final class FormModel {
     var text: String
+    var secondText = "secret"
     var runs = 0
+    var unmarkedRuns = 0
+    var outerSubmissions = 0
+    var focusedField: FormField?
     let holdsFirstRun: Bool
     private var heldFirstRun: CheckedContinuation<Void, Never>?
 
@@ -82,21 +121,52 @@ struct AsyncButtonReturnKeyTests {
   private struct Form: View {
     @Bindable var model: FormModel
     let isSecure: Bool
-    @State private var returnKeySubmits = 0
 
     var body: some View {
       VStack {
         ClerkTextField("Password", text: $model.text, isSecure: isSecure)
-          .onSubmit { returnKeySubmits += 1 }
 
         AsyncButton {
           await model.run()
         } label: { _ in
           Text(verbatim: "Continue")
         }
-        .runs(onChangeOf: returnKeySubmits)
+        .runsOnReturn()
         .disabled(model.text.isEmpty)
+
+        AsyncButton {
+          model.unmarkedRuns += 1
+        } label: { _ in
+          Text(verbatim: "Other")
+        }
       }
+      .submitsOnReturn()
+    }
+  }
+
+  private struct TwoFieldForm: View {
+    @Bindable var model: FormModel
+    @FocusState private var focusedField: FormField?
+
+    var body: some View {
+      VStack {
+        ClerkTextField("New password", text: $model.text)
+          .focused($focusedField, equals: .first)
+          .onSubmit { focusedField = .second }
+          .submitScope()
+
+        ClerkTextField("Confirm password", text: $model.secondText)
+          .focused($focusedField, equals: .second)
+
+        AsyncButton {
+          await model.run()
+        } label: { _ in
+          Text(verbatim: "Reset password")
+        }
+        .runsOnReturn()
+      }
+      .submitsOnReturn(.done)
+      .onChange(of: focusedField) { model.focusedField = $1 }
     }
   }
 }
@@ -119,11 +189,13 @@ private final class ReturnKeyHost {
     try await settle()
   }
 
-  func pressReturnInTextField() throws {
+  func pressReturnInTextField(at index: Int) throws {
     let contentView = try #require(window.contentView)
-    let textField = try #require(Self.textFields(in: contentView).first { field in
+    let fields = Self.textFields(in: contentView).filter { field in
       field.isEditable && (field is NSSecureTextField) == isSecure
-    })
+    }
+    try #require(fields.indices.contains(index))
+    let textField = fields[index]
     #expect(window.makeFirstResponder(textField))
     let fieldEditor = try #require(textField.currentEditor())
     fieldEditor.insertNewline(nil)
