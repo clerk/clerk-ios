@@ -84,9 +84,11 @@ jobs:
           set -euo pipefail
 
           podspec_file="packages/expo-native-components/ios/ClerkExpo.podspec"
+          package_swift_file="packages/expo-native-components/Package.swift"
           package_name="@clerk/expo-native-components"
           commit_scope="expo-native-components"
           echo "podspec_file=$podspec_file" >> "$GITHUB_OUTPUT"
+          echo "package_swift_file=$package_swift_file" >> "$GITHUB_OUTPUT"
           echo "package_name=$package_name" >> "$GITHUB_OUTPUT"
           echo "commit_scope=$commit_scope" >> "$GITHUB_OUTPUT"
           current_version="$(sed -nE "s/.*clerk_ios_version[[:space:]]*=[[:space:]]*['\"]([^'\"]+)['\"].*/\1/p" "$podspec_file" | head -n 1)"
@@ -94,6 +96,17 @@ jobs:
           if [ -z "$current_version" ]; then
             echo "Could not read clerk_ios_version from $podspec_file"
             exit 1
+          fi
+
+          package_swift_version="$(sed -nE 's/.*clerk-ios\.git",[[:space:]]*exact:[[:space:]]*"([^"]+)".*/\1/p' "$package_swift_file" | head -n 1)"
+
+          if [ -z "$package_swift_version" ]; then
+            echo "Could not read the clerk-ios exact pin from $package_swift_file"
+            exit 1
+          fi
+
+          if [ "$current_version" = "$IOS_VERSION" ]; then
+            current_version="$package_swift_version"
           fi
 
           echo "current_version=$current_version" >> "$GITHUB_OUTPUT"
@@ -104,22 +117,24 @@ jobs:
             exit 0
           fi
 
-          PODSPEC_FILE="$podspec_file" node <<'NODE'
+          PODSPEC_FILE="$podspec_file" PACKAGE_SWIFT_FILE="$package_swift_file" node <<'NODE'
           const fs = require('fs');
 
-          const podspecFile = process.env.PODSPEC_FILE;
           const iosVersion = process.env.IOS_VERSION;
-          const source = fs.readFileSync(podspecFile, 'utf8');
-          const updated = source.replace(
-            /(clerk_ios_version\s*=\s*['"])([^'"]+)(['"])/,
-            `$1${iosVersion}$3`,
-          );
+          const pins = [
+            [process.env.PODSPEC_FILE, /(clerk_ios_version\s*=\s*['"])([^'"]+)(['"])/],
+            [process.env.PACKAGE_SWIFT_FILE, /(clerk-ios\.git",\s*exact:\s*")([^"]+)(")/],
+          ];
 
-          if (updated === source) {
-            throw new Error(`Failed to update clerk_ios_version in ${podspecFile}`);
+          for (const [file, pattern] of pins) {
+            const source = fs.readFileSync(file, 'utf8');
+
+            if (!pattern.test(source)) {
+              throw new Error(`Failed to find the clerk-ios pin in ${file}`);
+            }
+
+            fs.writeFileSync(file, source.replace(pattern, `$1${iosVersion}$3`));
           }
-
-          fs.writeFileSync(podspecFile, updated);
           NODE
 
           mkdir -p .changeset
@@ -176,6 +191,7 @@ jobs:
           CHANGESET_FILE: ${{ steps.version.outputs.changeset_file }}
           CURRENT_VERSION: ${{ steps.update.outputs.current_version }}
           PODSPEC_FILE: ${{ steps.update.outputs.podspec_file }}
+          PACKAGE_SWIFT_FILE: ${{ steps.update.outputs.package_swift_file }}
           PACKAGE_NAME: ${{ steps.update.outputs.package_name }}
           COMMIT_SCOPE: ${{ steps.update.outputs.commit_scope }}
           JAVASCRIPT_REPO: ${{ env.JAVASCRIPT_REPO }}
@@ -185,7 +201,7 @@ jobs:
           git config user.name "clerk-cookie"
           git config user.email "cookie@clerk.dev"
           git checkout -B "$BRANCH_NAME"
-          git add "$PODSPEC_FILE" .changeset
+          git add "$PODSPEC_FILE" "$PACKAGE_SWIFT_FILE" .changeset
 
           if git diff --cached --quiet; then
             echo "No changes to commit; no PR needed."
