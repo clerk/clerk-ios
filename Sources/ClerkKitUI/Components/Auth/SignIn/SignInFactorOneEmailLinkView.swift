@@ -327,15 +327,28 @@ extension EmailLinkVerificationView {
       }
     }
     #else
+    let inboxURL = EmailProviderInbox.url(forEmailAddress: emailAddress)
+    openFirstAcceptedURL(ArraySlice([inboxURL, url].compactMap(\.self)))
+    #endif
+  }
+
+  #if os(iOS)
+  @MainActor
+  private func openFirstAcceptedURL(_ urls: ArraySlice<URL>) {
+    guard let url = urls.first else {
+      error = ClerkClientError(message: "No email app is available on this device.", localizationBundle: .module)
+      return
+    }
+
     openURL(url) { accepted in
       if !accepted {
         Task { @MainActor in
-          error = ClerkClientError(message: "No email app is available on this device.", localizationBundle: .module)
+          openFirstAcceptedURL(urls.dropFirst())
         }
       }
     }
-    #endif
   }
+  #endif
 }
 
 #Preview("Sign In") {
