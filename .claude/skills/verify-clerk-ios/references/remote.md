@@ -61,6 +61,8 @@ wait    run <run> has waited 85s, now for the tunnel on xcode-27
 
 A run can also fail at its `Start the session agent and tunnel` step. Then `up` stops with `NOT_READY` and `run <run> ended (failure) before it published; failed at session: Start the session agent and tunnel`. When that step's log ends with `no tunnel came up` and `quick tunnel provisioning failed with status 429`, Cloudflare refused a quick tunnel for the moment. That is not a fault of the app or of your checkout. Run `doctor`, then `up` again, which starts a new session.
 
+`up` can also stop with `NOT_READY` and `The operation was aborted due to timeout` just after it prints `tunnel up` and `install <build key>`, while the session's run is still going. The session is still leased to this checkout, and `doctor` lists it under `remote-sessions`. Run `up` again without `down`: it keeps that session, waits for the session's build and install, and prints the ready line.
+
 ## Session lifetime
 
 A session stops itself after 15 minutes without a call from the CLI, and always 60 minutes after it started. `VERIFY_REMOTE_IDLE_MINUTES` (1 to 120) and `VERIFY_REMOTE_CAP_MINUTES` (2 to 360) change the limits for sessions you start. `down` stops the session at once.
