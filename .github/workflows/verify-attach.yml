@@ -47,7 +47,7 @@ jobs:
 
       - name: Set up Node
         if: env.HAS_EVIDENCE_TOKEN == 'true'
-        uses: actions/setup-node@v7.1.0
+        uses: actions/setup-node@v7.2.0
         with:
           node-version: 24
 
