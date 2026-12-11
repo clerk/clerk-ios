@@ -75,6 +75,7 @@ struct ReverificationNewPasswordView: View {
             #endif
             .autocorrectionDisabled()
             .focused($focusedField, equals: .confirm)
+            .returnMovesFocus($focusedField, to: nil)
 
             if let newPasswordError = flow.newPasswordError {
               ErrorText(error: newPasswordError, alignment: .leading)

@@ -141,6 +141,7 @@ struct UserProfileChangePasswordView: View {
           )
           .textContentType(ClerkE2EEnvironment.isEnabled ? nil : .newPassword)
           .focused($focusedField, equals: .confirmNewPassword)
+          .returnMovesFocus($focusedField, to: nil)
         }
         .autocorrectionDisabled()
         #if os(iOS)

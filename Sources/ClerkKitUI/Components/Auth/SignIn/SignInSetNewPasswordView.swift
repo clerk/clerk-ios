@@ -100,6 +100,7 @@ struct SignInSetNewPasswordView: View {
             .autocorrectionDisabled()
             .accessibilityIdentifier(ClerkAccessibilityIdentifiers.Auth.SessionTask.ResetPassword.confirmPassword)
             .focused($focusedField, equals: .confirm)
+            .returnMovesFocus($focusedField, to: nil)
 
             if let fieldError {
               ErrorText(error: fieldError, alignment: .leading)

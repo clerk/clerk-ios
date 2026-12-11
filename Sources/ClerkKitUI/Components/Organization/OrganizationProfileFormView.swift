@@ -201,6 +201,7 @@ extension OrganizationProfileFormView {
             #endif
             .autocorrectionDisabled()
             .focused($focusedField, equals: .slug)
+            .returnMovesFocus($focusedField, to: nil)
 
             if let slugValidationError {
               ErrorText(error: slugValidationError, alignment: .leading)

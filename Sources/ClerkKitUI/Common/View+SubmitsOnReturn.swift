@@ -7,6 +7,12 @@
 
 import SwiftUI
 
+#if os(macOS) || targetEnvironment(macCatalyst)
+private let returnKeySubmitsForms = true
+#else
+private let returnKeySubmitsForms = false
+#endif
+
 extension EnvironmentValues {
   @Entry var returnKeySubmissions = 0
 }
@@ -42,18 +48,23 @@ extension View {
     modifier(RunsOnReturn(action: action))
   }
 
+  @ViewBuilder
   func submitsOnReturn(_ label: SubmitLabel = .continue) -> some View {
-    modifier(SubmitsOnReturn(label: label))
+    if returnKeySubmitsForms {
+      modifier(SubmitsOnReturn(label: label))
+    } else {
+      self
+    }
   }
 
   func returnMovesFocus<Field: Hashable>(_ focus: FocusState<Field?>.Binding, to nextField: Field?) -> some View {
     submitLabel(nextField == nil ? .done : .next)
       .onSubmit {
-        if let nextField {
+        if nextField != nil || !returnKeySubmitsForms {
           focus.wrappedValue = nextField
         }
       }
-      .submitScope(nextField != nil)
+      .submitScope(nextField != nil || !returnKeySubmitsForms)
   }
 }
 
