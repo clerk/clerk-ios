@@ -61,11 +61,16 @@ struct OrganizationDomainEmailAddressView: View {
               SpinnerView(color: theme.colors.primaryForeground)
             }
         }
+        .runsOnReturn()
         .buttonStyle(.primary())
         .disabled(!canSubmit)
       }
+      .submitsOnReturn()
       .padding(24)
     }
+    #if os(iOS)
+    .scrollDismissesKeyboard(.interactively)
+    #endif
     .presentationBackground(theme.colors.background)
     #if os(iOS)
     .navigationBarTitleDisplayMode(.inline)
@@ -91,9 +96,10 @@ struct OrganizationDomainEmailAddressView: View {
   private func save() async {
     guard canSubmit else { return }
 
+    let emailAddress = affiliationEmailAddress
     do {
-      let preparedDomain = try await domain.sendEmailCode(affiliationEmailAddress: affiliationEmailAddress)
-      onCodeSent(preparedDomain, affiliationEmailAddress)
+      let preparedDomain = try await domain.sendEmailCode(affiliationEmailAddress: emailAddress)
+      onCodeSent(preparedDomain, emailAddress)
     } catch {
       guard !error.isCancellationError else { return }
 

@@ -75,11 +75,16 @@ struct OrganizationAddDomainView: View {
                 SpinnerView(color: theme.colors.primaryForeground)
               }
           }
+          .runsOnReturn()
           .buttonStyle(.primary())
           .disabled(!canSubmit)
         }
+        .submitsOnReturn()
         .padding(24)
       }
+      #if os(iOS)
+      .scrollDismissesKeyboard(.interactively)
+      #endif
       .presentationBackground(theme.colors.background)
       #if os(iOS)
       .navigationBarTitleDisplayMode(.inline)

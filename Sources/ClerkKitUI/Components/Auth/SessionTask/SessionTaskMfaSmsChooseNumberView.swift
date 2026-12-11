@@ -48,6 +48,9 @@ struct SessionTaskMfaSmsChooseNumberView: View {
         chooseNumberContent
       }
     }
+    #if os(iOS)
+    .scrollDismissesKeyboard(.interactively)
+    #endif
     .clerkErrorPresenting($error)
     .background(theme.colors.background)
     #if os(iOS)
@@ -84,6 +87,9 @@ struct SessionTaskMfaSmsChooseNumberView: View {
             }
           )
         }
+        #if os(iOS)
+        .scrollDismissesKeyboard(.interactively)
+        #endif
         .background(theme.colors.background)
         .toolbar {
           DismissToolbarItem {

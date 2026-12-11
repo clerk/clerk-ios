@@ -66,6 +66,9 @@ struct ReverificationPasswordView: View {
                 .truncationMode(.middle)
                 .frame(maxWidth: .infinity)
             }
+            .runsOnReturn {
+              flow.startPasswordReset(with: resetFactor, reason: passwordResetReason)
+            }
             .buttonStyle(.primary())
             .accessibilityIdentifier(ClerkAccessibilityIdentifiers.Reverification.resetPasswordButton)
             .simultaneousGesture(TapGesture())
@@ -75,6 +78,7 @@ struct ReverificationPasswordView: View {
             } label: { isRunning in
               ContinueButtonLabelView(isActive: isRunning)
             }
+            .runsOnReturn()
             .buttonStyle(.primary())
             .disabled(password.isEmpty)
             .accessibilityIdentifier(ClerkAccessibilityIdentifiers.Reverification.continueButton)
@@ -83,12 +87,16 @@ struct ReverificationPasswordView: View {
 
           ReverificationUseAnotherMethodButton(factor: factor, stage: .firstFactor)
         }
+        .submitsOnReturn()
         .padding(.bottom, 32)
 
         SecuredByClerkView()
       }
       .padding(16)
     }
+    #if os(iOS)
+    .scrollDismissesKeyboard(.interactively)
+    #endif
     .background(theme.colors.background)
     .sensoryFeedback(.error, trigger: fieldError?.localizedDescription) {
       $1 != nil

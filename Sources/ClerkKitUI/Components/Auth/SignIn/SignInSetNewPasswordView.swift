@@ -76,9 +76,7 @@ struct SignInSetNewPasswordView: View {
           .autocorrectionDisabled()
           .accessibilityIdentifier(ClerkAccessibilityIdentifiers.Auth.SessionTask.ResetPassword.newPassword)
           .focused($focusedField, equals: .new)
-          .submitLabel(.next)
-          .onSubmit { focusedField = .confirm }
-          .submitScope()
+          .returnMovesFocus($focusedField, to: .confirm)
           .hiddenTextField(text: $identifier, textContentType: .username)
           .onFirstAppear {
             focusedField = .new
@@ -102,6 +100,7 @@ struct SignInSetNewPasswordView: View {
             .autocorrectionDisabled()
             .accessibilityIdentifier(ClerkAccessibilityIdentifiers.Auth.SessionTask.ResetPassword.confirmPassword)
             .focused($focusedField, equals: .confirm)
+            .returnMovesFocus($focusedField, to: nil)
 
             if let fieldError {
               ErrorText(error: fieldError, alignment: .leading)
@@ -139,13 +138,16 @@ struct SignInSetNewPasswordView: View {
           .accessibilityIdentifier(ClerkAccessibilityIdentifiers.Auth.SessionTask.ResetPassword.submitButton)
           .simultaneousGesture(TapGesture())
         }
-        .submitsOnReturn(.done)
+        .submitsOnReturn()
         .padding(.bottom, 32)
 
         SecuredByClerkView()
       }
       .padding(16)
     }
+    #if os(iOS)
+    .scrollDismissesKeyboard(.interactively)
+    #endif
     .background(theme.colors.background)
     .sensoryFeedback(.error, trigger: fieldError?.localizedDescription) {
       $1 != nil

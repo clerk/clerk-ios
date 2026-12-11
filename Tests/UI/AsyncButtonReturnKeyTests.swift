@@ -33,6 +33,17 @@ struct AsyncButtonReturnKeyTests {
     #expect(model.runs == 0)
   }
 
+  @Test(arguments: ["secret", ""])
+  func returnRunsAMarkedPlainButtonOnlyWhileItIsEnabled(text: String) async throws {
+    let model = FormModel(text: text)
+    let host = try await ReturnKeyHost(PlainButtonForm(model: model), isSecure: false)
+    defer { host.close() }
+
+    try await pressReturn(in: host)
+
+    #expect(model.runs == (text.isEmpty ? 0 : 1))
+  }
+
   @Test
   func returnDoesNotRunTheActionAgainWhileItIsRunning() async throws {
     let model = FormModel(text: "secret", holdsFirstRun: true)
@@ -50,17 +61,25 @@ struct AsyncButtonReturnKeyTests {
     #expect(model.runs == 2)
   }
 
-  @Test
-  func returnInAScopedFieldMovesFocusAndReturnInTheLastFieldRunsTheButton() async throws {
+  @Test(arguments: [0, 1])
+  func returnInAnyFieldOfAMultiFieldFormRunsTheButton(fieldIndex: Int) async throws {
     let model = FormModel(text: "secret")
     let host = try await ReturnKeyHost(TwoFieldForm(model: model), isSecure: false)
     defer { host.close() }
 
-    try await pressReturn(in: host, fieldAt: 0)
-    #expect(model.focusedField == .second)
-    #expect(model.runs == 0)
+    try await pressReturn(in: host, fieldAt: fieldIndex)
 
-    try await pressReturn(in: host, fieldAt: 1)
+    #expect(model.runs == 1)
+  }
+
+  @Test
+  func returnInAFieldWithNoNextFieldRunsTheButton() async throws {
+    let model = FormModel(text: "secret", showsSecondField: false)
+    let host = try await ReturnKeyHost(TwoFieldForm(model: model), isSecure: false)
+    defer { host.close() }
+
+    try await pressReturn(in: host, fieldAt: 0)
+
     #expect(model.runs == 1)
   }
 
@@ -97,12 +116,13 @@ struct AsyncButtonReturnKeyTests {
     var runs = 0
     var unmarkedRuns = 0
     var outerSubmissions = 0
-    var focusedField: FormField?
+    let showsSecondField: Bool
     let holdsFirstRun: Bool
     private var heldFirstRun: CheckedContinuation<Void, Never>?
 
-    init(text: String, holdsFirstRun: Bool = false) {
+    init(text: String, showsSecondField: Bool = true, holdsFirstRun: Bool = false) {
       self.text = text
+      self.showsSecondField = showsSecondField
       self.holdsFirstRun = holdsFirstRun
     }
 
@@ -144,6 +164,21 @@ struct AsyncButtonReturnKeyTests {
     }
   }
 
+  private struct PlainButtonForm: View {
+    @Bindable var model: FormModel
+
+    var body: some View {
+      VStack {
+        ClerkTextField("Password", text: $model.text)
+
+        Button("Next") { model.runs += 1 }
+          .runsOnReturn { model.runs += 1 }
+          .disabled(model.text.isEmpty)
+      }
+      .submitsOnReturn()
+    }
+  }
+
   private struct TwoFieldForm: View {
     @Bindable var model: FormModel
     @FocusState private var focusedField: FormField?
@@ -152,11 +187,12 @@ struct AsyncButtonReturnKeyTests {
       VStack {
         ClerkTextField("New password", text: $model.text)
           .focused($focusedField, equals: .first)
-          .onSubmit { focusedField = .second }
-          .submitScope()
+          .returnMovesFocus($focusedField, to: model.showsSecondField ? .second : nil)
 
-        ClerkTextField("Confirm password", text: $model.secondText)
-          .focused($focusedField, equals: .second)
+        if model.showsSecondField {
+          ClerkTextField("Confirm password", text: $model.secondText)
+            .focused($focusedField, equals: .second)
+        }
 
         AsyncButton {
           await model.run()
@@ -165,8 +201,7 @@ struct AsyncButtonReturnKeyTests {
         }
         .runsOnReturn()
       }
-      .submitsOnReturn(.done)
-      .onChange(of: focusedField) { model.focusedField = $1 }
+      .submitsOnReturn()
     }
   }
 }

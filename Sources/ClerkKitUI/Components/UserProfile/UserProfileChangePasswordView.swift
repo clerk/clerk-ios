@@ -83,19 +83,20 @@ struct UserProfileChangePasswordView: View {
         .textContentType(ClerkE2EEnvironment.isEnabled ? nil : .password)
         .focused($focusedField, equals: .currentPassword)
 
-        Button {
-          path.append(Destination.updatePassword)
-        } label: {
+        Button(action: showUpdatePassword) {
           Text("Next", bundle: .module)
             .frame(maxWidth: .infinity)
         }
+        .runsOnReturn(perform: showUpdatePassword)
         .buttonStyle(.primary())
         .disabled(nextIsDisabled)
         .accessibilityIdentifier(ClerkAccessibilityIdentifiers.UserProfile.ChangePassword.nextButton)
       }
+      .submitsOnReturn()
       .padding(24)
     }
     #if os(iOS)
+    .scrollDismissesKeyboard(.interactively)
     .navigationBarTitleDisplayMode(.inline)
     #endif
     .preGlassSolidNavBar()
@@ -128,6 +129,7 @@ struct UserProfileChangePasswordView: View {
           )
           .textContentType(ClerkE2EEnvironment.isEnabled ? nil : .newPassword)
           .focused($focusedField, equals: .newPassword)
+          .returnMovesFocus($focusedField, to: .confirmNewPassword)
           .hiddenTextField(text: .constant(user?.usernameForPasswordKeeper ?? ""), textContentType: .username)
 
           ClerkTextField(
@@ -139,6 +141,7 @@ struct UserProfileChangePasswordView: View {
           )
           .textContentType(ClerkE2EEnvironment.isEnabled ? nil : .newPassword)
           .focused($focusedField, equals: .confirmNewPassword)
+          .returnMovesFocus($focusedField, to: nil)
         }
         .autocorrectionDisabled()
         #if os(iOS)
@@ -156,12 +159,17 @@ struct UserProfileChangePasswordView: View {
               SpinnerView(color: theme.colors.primaryForeground)
             }
         }
+        .runsOnReturn()
         .buttonStyle(.primary())
         .disabled(saveIsDisabled)
         .accessibilityIdentifier(ClerkAccessibilityIdentifiers.UserProfile.ChangePassword.saveButton)
       }
+      .submitsOnReturn()
       .padding(24)
     }
+    #if os(iOS)
+    .scrollDismissesKeyboard(.interactively)
+    #endif
     .clerkErrorPresenting(
       $error,
       action: { error in
@@ -220,6 +228,11 @@ struct UserProfileChangePasswordView: View {
 }
 
 extension UserProfileChangePasswordView {
+  func showUpdatePassword() {
+    guard path.isEmpty else { return }
+    path.append(Destination.updatePassword)
+  }
+
   func resetPassword() async {
     guard let user else { return }
 

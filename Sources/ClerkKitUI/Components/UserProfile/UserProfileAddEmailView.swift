@@ -83,10 +83,16 @@ struct UserProfileAddEmailView: View {
               SpinnerView(color: theme.colors.primaryForeground)
             }
           }
+          .runsOnReturn()
           .buttonStyle(.primary())
+          .disabled(email.isEmptyTrimmed)
         }
+        .submitsOnReturn()
         .padding(24)
       }
+      #if os(iOS)
+      .scrollDismissesKeyboard(.interactively)
+      #endif
       .presentationBackground(theme.colors.background)
       #if os(iOS)
       .navigationBarTitleDisplayMode(.inline)
@@ -127,7 +133,7 @@ struct UserProfileAddEmailView: View {
 
 extension UserProfileAddEmailView {
   func addEmailAddress() async {
-    guard let user else { return }
+    guard let user, !email.isEmptyTrimmed else { return }
 
     do {
       let email = email

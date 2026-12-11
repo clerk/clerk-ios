@@ -57,6 +57,7 @@ struct ReverificationBackupCodeView: View {
           } label: { isRunning in
             ContinueButtonLabelView(isActive: isRunning)
           }
+          .runsOnReturn()
           .buttonStyle(.primary())
           .disabled(code.isEmptyTrimmed)
           .accessibilityIdentifier(ClerkAccessibilityIdentifiers.Reverification.continueButton)
@@ -64,12 +65,16 @@ struct ReverificationBackupCodeView: View {
 
           ReverificationUseAnotherMethodButton(factor: factor, stage: .secondFactor)
         }
+        .submitsOnReturn()
         .padding(.bottom, 32)
 
         SecuredByClerkView()
       }
       .padding(16)
     }
+    #if os(iOS)
+    .scrollDismissesKeyboard(.interactively)
+    #endif
     .background(theme.colors.background)
     .sensoryFeedback(.error, trigger: fieldError?.localizedDescription) {
       $1 != nil
