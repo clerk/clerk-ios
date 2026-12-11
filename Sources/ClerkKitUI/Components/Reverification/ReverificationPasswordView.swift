@@ -45,7 +45,6 @@ struct ReverificationPasswordView: View {
             .textInputAutocapitalization(.never)
             #endif
             .focused($isFocused)
-            .onSubmit(startPasswordResetIfOffered)
             .onFirstAppear {
               isFocused = true
             }
@@ -58,12 +57,17 @@ struct ReverificationPasswordView: View {
             }
           }
 
-          if passwordResetReason != nil, let resetFactor = flow.resetPasswordFactor {
-            Button(action: startPasswordResetIfOffered) {
+          if let passwordResetReason, let resetFactor = flow.resetPasswordFactor {
+            Button {
+              flow.startPasswordReset(with: resetFactor, reason: passwordResetReason)
+            } label: {
               resetButtonLabel(resetFactor: resetFactor)
                 .lineLimit(1)
                 .truncationMode(.middle)
                 .frame(maxWidth: .infinity)
+            }
+            .runsOnReturn {
+              flow.startPasswordReset(with: resetFactor, reason: passwordResetReason)
             }
             .buttonStyle(.primary())
             .accessibilityIdentifier(ClerkAccessibilityIdentifiers.Reverification.resetPasswordButton)
@@ -90,6 +94,9 @@ struct ReverificationPasswordView: View {
       }
       .padding(16)
     }
+    #if os(iOS)
+    .scrollDismissesKeyboard(.interactively)
+    #endif
     .background(theme.colors.background)
     .sensoryFeedback(.error, trigger: fieldError?.localizedDescription) {
       $1 != nil
@@ -127,11 +134,6 @@ struct ReverificationPasswordView: View {
     } else {
       Text("Email code to \(identifier)", bundle: .module)
     }
-  }
-
-  private func startPasswordResetIfOffered() {
-    guard let passwordResetReason, let resetFactor = flow.resetPasswordFactor else { return }
-    flow.startPasswordReset(with: resetFactor, reason: passwordResetReason)
   }
 
   private func submit() async {

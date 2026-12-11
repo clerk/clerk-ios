@@ -82,21 +82,21 @@ struct UserProfileChangePasswordView: View {
         )
         .textContentType(ClerkE2EEnvironment.isEnabled ? nil : .password)
         .focused($focusedField, equals: .currentPassword)
-        .submitLabel(.next)
-        .onSubmit(showUpdatePassword)
-        .submitScope()
 
         Button(action: showUpdatePassword) {
           Text("Next", bundle: .module)
             .frame(maxWidth: .infinity)
         }
+        .runsOnReturn(perform: showUpdatePassword)
         .buttonStyle(.primary())
         .disabled(nextIsDisabled)
         .accessibilityIdentifier(ClerkAccessibilityIdentifiers.UserProfile.ChangePassword.nextButton)
       }
+      .submitsOnReturn(.next)
       .padding(24)
     }
     #if os(iOS)
+    .scrollDismissesKeyboard(.interactively)
     .navigationBarTitleDisplayMode(.inline)
     #endif
     .preGlassSolidNavBar()
@@ -166,6 +166,9 @@ struct UserProfileChangePasswordView: View {
       .submitsOnReturn(.done)
       .padding(24)
     }
+    #if os(iOS)
+    .scrollDismissesKeyboard(.interactively)
+    #endif
     .clerkErrorPresenting(
       $error,
       action: { error in
@@ -225,7 +228,6 @@ struct UserProfileChangePasswordView: View {
 
 extension UserProfileChangePasswordView {
   func showUpdatePassword() {
-    guard !nextIsDisabled else { return }
     path.append(Destination.updatePassword)
   }
 

@@ -96,6 +96,9 @@ struct SignInFactorTwoBackupCodeView: View {
       }
       .padding(16)
     }
+    #if os(iOS)
+    .scrollDismissesKeyboard(.interactively)
+    #endif
     .background(theme.colors.background)
     .sensoryFeedback(.error, trigger: fieldError?.localizedDescription) {
       $1 != nil

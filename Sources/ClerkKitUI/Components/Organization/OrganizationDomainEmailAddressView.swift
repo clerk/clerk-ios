@@ -68,6 +68,9 @@ struct OrganizationDomainEmailAddressView: View {
       .submitsOnReturn(.done)
       .padding(24)
     }
+    #if os(iOS)
+    .scrollDismissesKeyboard(.interactively)
+    #endif
     .presentationBackground(theme.colors.background)
     #if os(iOS)
     .navigationBarTitleDisplayMode(.inline)

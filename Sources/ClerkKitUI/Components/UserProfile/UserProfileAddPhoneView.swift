@@ -85,11 +85,17 @@ struct UserProfileAddPhoneView: View {
               SpinnerView(color: theme.colors.primaryForeground)
             }
           }
+          .runsOnReturn()
           .buttonStyle(.primary())
+          .disabled(phoneNumber.isEmptyTrimmed)
           .accessibilityIdentifier(ClerkAccessibilityIdentifiers.UserProfile.Phone.continueButton)
         }
+        .submitsOnReturn()
         .padding(24)
       }
+      #if os(iOS)
+      .scrollDismissesKeyboard(.interactively)
+      #endif
       .presentationBackground(theme.colors.background)
       #if os(iOS)
       .navigationBarTitleDisplayMode(.inline)
@@ -130,7 +136,7 @@ struct UserProfileAddPhoneView: View {
 
 extension UserProfileAddPhoneView {
   private func addPhoneNumber() async {
-    guard let user else { return }
+    guard let user, !phoneNumber.isEmptyTrimmed else { return }
 
     do {
       let enteredPhoneNumber = phoneNumber

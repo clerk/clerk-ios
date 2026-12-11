@@ -62,9 +62,12 @@ struct SessionTaskAddPhoneForm: View {
         } label: { isRunning in
           ContinueButtonLabelView(isActive: isRunning)
         }
+        .runsOnReturn()
         .accessibilityIdentifier(ClerkAccessibilityIdentifiers.Auth.SessionTask.Sms.continueButton)
         .buttonStyle(.primary())
+        .disabled(phoneNumber.isEmptyTrimmed)
       }
+      .submitsOnReturn()
       .padding(.bottom, 32)
 
       SecuredByClerkView()
@@ -74,7 +77,8 @@ struct SessionTaskAddPhoneForm: View {
 
   private func addPhoneNumber() async {
     guard clerk.authFlowPresentationIsCurrent(token),
-          let user
+          let user,
+          !phoneNumber.isEmptyTrimmed
     else {
       return
     }

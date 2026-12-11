@@ -33,6 +33,17 @@ struct AsyncButtonReturnKeyTests {
     #expect(model.runs == 0)
   }
 
+  @Test(arguments: ["secret", ""])
+  func returnRunsAMarkedPlainButtonOnlyWhileItIsEnabled(text: String) async throws {
+    let model = FormModel(text: text)
+    let host = try await ReturnKeyHost(PlainButtonForm(model: model), isSecure: false)
+    defer { host.close() }
+
+    try await pressReturn(in: host)
+
+    #expect(model.runs == (text.isEmpty ? 0 : 1))
+  }
+
   @Test
   func returnDoesNotRunTheActionAgainWhileItIsRunning() async throws {
     let model = FormModel(text: "secret", holdsFirstRun: true)
@@ -154,6 +165,21 @@ struct AsyncButtonReturnKeyTests {
         }
       }
       .submitsOnReturn()
+    }
+  }
+
+  private struct PlainButtonForm: View {
+    @Bindable var model: FormModel
+
+    var body: some View {
+      VStack {
+        ClerkTextField("Password", text: $model.text)
+
+        Button("Next") { model.runs += 1 }
+          .runsOnReturn { model.runs += 1 }
+          .disabled(model.text.isEmpty)
+      }
+      .submitsOnReturn(.next)
     }
   }
 

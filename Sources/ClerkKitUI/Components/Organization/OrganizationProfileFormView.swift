@@ -124,6 +124,9 @@ struct OrganizationProfileFormView: View {
       .submitsOnReturn(.done)
       .padding(16)
     }
+    #if os(iOS)
+    .scrollDismissesKeyboard(.interactively)
+    #endif
     .background(theme.colors.background)
     .clerkErrorPresenting($error)
     .toolbar {

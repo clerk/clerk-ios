@@ -44,7 +44,7 @@ struct UserProfileUpdateProfileView: View {
     }
   }
 
-  private func shownField(after field: Field) -> Field? {
+  private func nextShownField(after field: Field) -> Field? {
     Field.allCases
       .drop { $0 != field }
       .dropFirst()
@@ -79,21 +79,21 @@ struct UserProfileUpdateProfileView: View {
                 .textInputAutocapitalization(.never)
                 #endif
                 .focused($focusedField, equals: .username)
-                .returnMovesFocus($focusedField, to: shownField(after: .username))
+                .returnMovesFocus($focusedField, to: nextShownField(after: .username))
             }
 
             if fieldIsShown(.firstName) {
               ClerkTextField("First name", text: $firstName)
                 .textContentType(.givenName)
                 .focused($focusedField, equals: .firstName)
-                .returnMovesFocus($focusedField, to: shownField(after: .firstName))
+                .returnMovesFocus($focusedField, to: nextShownField(after: .firstName))
             }
 
             if fieldIsShown(.lastName) {
               ClerkTextField("Last name", text: $lastName)
                 .textContentType(.familyName)
                 .focused($focusedField, equals: .lastName)
-                .returnMovesFocus($focusedField, to: shownField(after: .lastName))
+                .returnMovesFocus($focusedField, to: nextShownField(after: .lastName))
             }
 
             if showSaveButton {
@@ -120,6 +120,9 @@ struct UserProfileUpdateProfileView: View {
         .padding(.top, 24)
         #endif
       }
+      #if os(iOS)
+      .scrollDismissesKeyboard(.interactively)
+      #endif
       .clerkErrorPresenting($error)
       #if os(iOS)
       .navigationBarTitleDisplayMode(.inline)

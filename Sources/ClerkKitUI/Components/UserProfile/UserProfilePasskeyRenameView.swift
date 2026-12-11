@@ -58,11 +58,13 @@ struct UserProfilePasskeyRenameView: View {
           }
           .runsOnReturn()
           .buttonStyle(.primary())
+          .disabled(passkeyName.isEmptyTrimmed)
         }
         .submitsOnReturn(.done)
         .padding(24)
       }
       #if os(iOS)
+      .scrollDismissesKeyboard(.interactively)
       .navigationBarTitleDisplayMode(.inline)
       #endif
       .preGlassSolidNavBar()
@@ -88,6 +90,7 @@ struct UserProfilePasskeyRenameView: View {
 
 extension UserProfilePasskeyRenameView {
   func renamePasskey() async {
+    guard !passkeyName.isEmptyTrimmed else { return }
     do {
       try await passkey.update(name: passkeyName)
       dismiss()

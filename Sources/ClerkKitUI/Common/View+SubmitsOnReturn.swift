@@ -24,7 +24,24 @@ private struct SubmitsOnReturn: ViewModifier {
   }
 }
 
+private struct RunsOnReturn: ViewModifier {
+  @Environment(\.isEnabled) private var isEnabled
+  @Environment(\.returnKeySubmissions) private var returnKeySubmissions
+  let action: () -> Void
+
+  func body(content: Content) -> some View {
+    content
+      .onChange(of: returnKeySubmissions) {
+        if isEnabled { action() }
+      }
+  }
+}
+
 extension View {
+  func runsOnReturn(perform action: @escaping () -> Void) -> some View {
+    modifier(RunsOnReturn(action: action))
+  }
+
   func submitsOnReturn(_ label: SubmitLabel = .continue) -> some View {
     modifier(SubmitsOnReturn(label: label))
   }
