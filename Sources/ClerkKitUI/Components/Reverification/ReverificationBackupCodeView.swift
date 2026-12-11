@@ -57,6 +57,7 @@ struct ReverificationBackupCodeView: View {
           } label: { isRunning in
             ContinueButtonLabelView(isActive: isRunning)
           }
+          .runsOnReturn()
           .buttonStyle(.primary())
           .disabled(code.isEmptyTrimmed)
           .accessibilityIdentifier(ClerkAccessibilityIdentifiers.Reverification.continueButton)
@@ -64,6 +65,7 @@ struct ReverificationBackupCodeView: View {
 
           ReverificationUseAnotherMethodButton(factor: factor, stage: .secondFactor)
         }
+        .submitsOnReturn()
         .padding(.bottom, 32)
 
         SecuredByClerkView()

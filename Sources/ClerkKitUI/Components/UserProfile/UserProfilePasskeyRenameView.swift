@@ -56,8 +56,10 @@ struct UserProfilePasskeyRenameView: View {
                 SpinnerView(color: theme.colors.primaryForeground)
               }
           }
+          .runsOnReturn()
           .buttonStyle(.primary())
         }
+        .submitsOnReturn(.done)
         .padding(24)
       }
       #if os(iOS)

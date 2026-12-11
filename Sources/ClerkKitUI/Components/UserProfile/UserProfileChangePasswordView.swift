@@ -82,10 +82,11 @@ struct UserProfileChangePasswordView: View {
         )
         .textContentType(ClerkE2EEnvironment.isEnabled ? nil : .password)
         .focused($focusedField, equals: .currentPassword)
+        .submitLabel(.next)
+        .onSubmit(showUpdatePassword)
+        .submitScope()
 
-        Button {
-          path.append(Destination.updatePassword)
-        } label: {
+        Button(action: showUpdatePassword) {
           Text("Next", bundle: .module)
             .frame(maxWidth: .infinity)
         }
@@ -128,6 +129,7 @@ struct UserProfileChangePasswordView: View {
           )
           .textContentType(ClerkE2EEnvironment.isEnabled ? nil : .newPassword)
           .focused($focusedField, equals: .newPassword)
+          .returnMovesFocus($focusedField, to: .confirmNewPassword)
           .hiddenTextField(text: .constant(user?.usernameForPasswordKeeper ?? ""), textContentType: .username)
 
           ClerkTextField(
@@ -156,10 +158,12 @@ struct UserProfileChangePasswordView: View {
               SpinnerView(color: theme.colors.primaryForeground)
             }
         }
+        .runsOnReturn()
         .buttonStyle(.primary())
         .disabled(saveIsDisabled)
         .accessibilityIdentifier(ClerkAccessibilityIdentifiers.UserProfile.ChangePassword.saveButton)
       }
+      .submitsOnReturn(.done)
       .padding(24)
     }
     .clerkErrorPresenting(
@@ -220,6 +224,11 @@ struct UserProfileChangePasswordView: View {
 }
 
 extension UserProfileChangePasswordView {
+  func showUpdatePassword() {
+    guard !nextIsDisabled else { return }
+    path.append(Destination.updatePassword)
+  }
+
   func resetPassword() async {
     guard let user else { return }
 

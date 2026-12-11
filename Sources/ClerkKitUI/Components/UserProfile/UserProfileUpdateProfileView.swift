@@ -23,17 +23,36 @@ struct UserProfileUpdateProfileView: View {
   @State private var lastName: String
   @State private var username: String
   @State private var error: Error?
+  @FocusState private var focusedField: Field?
+
+  private enum Field: CaseIterable {
+    case username, firstName, lastName
+  }
 
   private var environment: Clerk.Environment? {
     clerk.environment
   }
 
-  private var usernameIsEditable: Bool {
-    environment?.usernameIsAvailable == true && environment?.usernameIsImmutable != true
+  private func fieldIsShown(_ field: Field) -> Bool {
+    switch field {
+    case .username:
+      environment?.usernameIsAvailable == true && environment?.usernameIsImmutable != true
+    case .firstName:
+      environment?.firstNameIsEnabled == true
+    case .lastName:
+      environment?.lastNameIsEnabled == true
+    }
+  }
+
+  private func shownField(after field: Field) -> Field? {
+    Field.allCases
+      .drop { $0 != field }
+      .dropFirst()
+      .first(where: fieldIsShown)
   }
 
   private var showSaveButton: Bool {
-    usernameIsEditable || (environment?.firstNameIsEnabled ?? false) || (environment?.lastNameIsEnabled ?? false)
+    Field.allCases.contains(where: fieldIsShown)
   }
 
   private let user: User
@@ -52,23 +71,29 @@ struct UserProfileUpdateProfileView: View {
           profileImageMenu
 
           VStack(spacing: 24) {
-            if usernameIsEditable {
+            if fieldIsShown(.username) {
               ClerkTextField("Username", text: $username)
                 .textContentType(.username)
                 .autocorrectionDisabled()
                 #if os(iOS)
                 .textInputAutocapitalization(.never)
                 #endif
+                .focused($focusedField, equals: .username)
+                .returnMovesFocus($focusedField, to: shownField(after: .username))
             }
 
-            if environment?.firstNameIsEnabled == true {
+            if fieldIsShown(.firstName) {
               ClerkTextField("First name", text: $firstName)
                 .textContentType(.givenName)
+                .focused($focusedField, equals: .firstName)
+                .returnMovesFocus($focusedField, to: shownField(after: .firstName))
             }
 
-            if environment?.lastNameIsEnabled == true {
+            if fieldIsShown(.lastName) {
               ClerkTextField("Last name", text: $lastName)
                 .textContentType(.familyName)
+                .focused($focusedField, equals: .lastName)
+                .returnMovesFocus($focusedField, to: shownField(after: .lastName))
             }
 
             if showSaveButton {
@@ -81,9 +106,11 @@ struct UserProfileUpdateProfileView: View {
                     SpinnerView(color: theme.colors.primaryForeground)
                   }
               }
+              .runsOnReturn()
               .buttonStyle(.primary())
             }
           }
+          .submitsOnReturn(.done)
         }
         .padding(.horizontal, 24)
         .padding(.bottom, 24)
@@ -275,9 +302,9 @@ extension UserProfileUpdateProfileView {
   private func save() async {
     guard let params = Self.updateParams(
       for: user,
-      username: usernameIsEditable ? username : nil,
-      firstName: environment?.firstNameIsEnabled == true ? firstName : nil,
-      lastName: environment?.lastNameIsEnabled == true ? lastName : nil
+      username: fieldIsShown(.username) ? username : nil,
+      firstName: fieldIsShown(.firstName) ? firstName : nil,
+      lastName: fieldIsShown(.lastName) ? lastName : nil
     ) else {
       dismiss()
       return

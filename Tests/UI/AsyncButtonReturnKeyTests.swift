@@ -65,6 +65,17 @@ struct AsyncButtonReturnKeyTests {
   }
 
   @Test
+  func returnInAFieldWithNoNextFieldRunsTheButton() async throws {
+    let model = FormModel(text: "secret", showsSecondField: false)
+    let host = try await ReturnKeyHost(TwoFieldForm(model: model), isSecure: false)
+    defer { host.close() }
+
+    try await pressReturn(in: host, fieldAt: 0)
+
+    #expect(model.runs == 1)
+  }
+
+  @Test
   func returnInTheFormDoesNotReachAnOuterSubmitHandler() async throws {
     let model = FormModel(text: "secret")
     let host = try await ReturnKeyHost(
@@ -98,11 +109,13 @@ struct AsyncButtonReturnKeyTests {
     var unmarkedRuns = 0
     var outerSubmissions = 0
     var focusedField: FormField?
+    let showsSecondField: Bool
     let holdsFirstRun: Bool
     private var heldFirstRun: CheckedContinuation<Void, Never>?
 
-    init(text: String, holdsFirstRun: Bool = false) {
+    init(text: String, showsSecondField: Bool = true, holdsFirstRun: Bool = false) {
       self.text = text
+      self.showsSecondField = showsSecondField
       self.holdsFirstRun = holdsFirstRun
     }
 
@@ -152,11 +165,12 @@ struct AsyncButtonReturnKeyTests {
       VStack {
         ClerkTextField("New password", text: $model.text)
           .focused($focusedField, equals: .first)
-          .onSubmit { focusedField = .second }
-          .submitScope()
+          .returnMovesFocus($focusedField, to: model.showsSecondField ? .second : nil)
 
-        ClerkTextField("Confirm password", text: $model.secondText)
-          .focused($focusedField, equals: .second)
+        if model.showsSecondField {
+          ClerkTextField("Confirm password", text: $model.secondText)
+            .focused($focusedField, equals: .second)
+        }
 
         AsyncButton {
           await model.run()

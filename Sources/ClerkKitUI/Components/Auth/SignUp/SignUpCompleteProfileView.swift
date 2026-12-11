@@ -74,9 +74,7 @@ struct SignUpCompleteProfileView: View {
                 )
                 .textContentType(.givenName)
                 .focused($focused, equals: .firstName)
-                .submitLabel(submitLabelFor(.firstName))
-                .onSubmit { moveFocus(after: .firstName) }
-                .submitScope(nextMissingEnabledField(after: .firstName) != nil)
+                .returnMovesFocus($focused, to: nextMissingEnabledField(after: .firstName))
                 .onChange(of: authState.signUpFirstName) {
                   updateFocusIfNeeded()
                 }
@@ -90,9 +88,7 @@ struct SignUpCompleteProfileView: View {
                 )
                 .textContentType(.familyName)
                 .focused($focused, equals: .lastName)
-                .submitLabel(submitLabelFor(.lastName))
-                .onSubmit { moveFocus(after: .lastName) }
-                .submitScope(nextMissingEnabledField(after: .lastName) != nil)
+                .returnMovesFocus($focused, to: nextMissingEnabledField(after: .lastName))
                 .onChange(of: authState.signUpLastName) {
                   updateFocusIfNeeded()
                 }
@@ -195,10 +191,6 @@ extension SignUpCompleteProfileView {
     Field.allCases.first { fieldIsMissing($0) && fieldIsEnabled($0) }
   }
 
-  func lastMissingEnabledField() -> Field? {
-    Field.allCases.last { fieldIsMissing($0) && fieldIsEnabled($0) }
-  }
-
   func nextMissingEnabledField(after currentField: Field) -> Field? {
     guard let currentIndex = Field.allCases.firstIndex(of: currentField) else {
       return nil
@@ -212,14 +204,6 @@ extension SignUpCompleteProfileView {
 // MARK: - Validation
 
 extension SignUpCompleteProfileView {
-  func submitLabelFor(_ field: Field) -> SubmitLabel {
-    field == lastMissingEnabledField() ? .done : .next
-  }
-
-  func moveFocus(after field: Field) {
-    focused = nextMissingEnabledField(after: field)
-  }
-
   func updateFocusIfNeeded() {
     if focused == nil, let firstEmpty = firstEmptyMissingEnabledField() {
       focused = firstEmpty

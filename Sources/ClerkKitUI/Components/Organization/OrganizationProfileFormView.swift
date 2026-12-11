@@ -35,6 +35,11 @@ struct OrganizationProfileFormView: View {
   @State private var preloadedLogoTask: Task<Void, Never>?
   @State private var isPickerImageLoading = false
   @State private var isPreloadedLogoLoading = false
+  @FocusState private var focusedField: Field?
+
+  private enum Field {
+    case name, slug
+  }
 
   private var slugEnabled: Bool {
     clerk.environment?.organizationSettings.slug.disabled == false
@@ -116,6 +121,7 @@ struct OrganizationProfileFormView: View {
 
         formContent
       }
+      .submitsOnReturn(.done)
       .padding(16)
     }
     .background(theme.colors.background)
@@ -176,6 +182,8 @@ extension OrganizationProfileFormView {
           text: $organizationName,
           accessibilityIdentifier: ClerkAccessibilityIdentifiers.Organization.ProfileForm.name
         )
+        .focused($focusedField, equals: .name)
+        .returnMovesFocus($focusedField, to: slugEnabled ? .slug : nil)
 
         if slugEnabled {
           VStack(alignment: .leading, spacing: 8) {
@@ -189,6 +197,7 @@ extension OrganizationProfileFormView {
             .textInputAutocapitalization(.never)
             #endif
             .autocorrectionDisabled()
+            .focused($focusedField, equals: .slug)
 
             if let slugValidationError {
               ErrorText(error: slugValidationError, alignment: .leading)
@@ -207,6 +216,7 @@ extension OrganizationProfileFormView {
             SpinnerView(color: theme.colors.primaryForeground)
           }
       }
+      .runsOnReturn()
       .buttonStyle(.primary())
       .disabled(trimmedOrganizationName.isEmpty || imageIsLoading)
       .accessibilityIdentifier(ClerkAccessibilityIdentifiers.Organization.ProfileForm.submitButton)

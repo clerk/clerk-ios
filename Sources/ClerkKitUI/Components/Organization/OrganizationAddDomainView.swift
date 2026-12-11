@@ -75,9 +75,11 @@ struct OrganizationAddDomainView: View {
                 SpinnerView(color: theme.colors.primaryForeground)
               }
           }
+          .runsOnReturn()
           .buttonStyle(.primary())
           .disabled(!canSubmit)
         }
+        .submitsOnReturn(.done)
         .padding(24)
       }
       .presentationBackground(theme.colors.background)

@@ -83,8 +83,10 @@ struct UserProfileAddEmailView: View {
               SpinnerView(color: theme.colors.primaryForeground)
             }
           }
+          .runsOnReturn()
           .buttonStyle(.primary())
         }
+        .submitsOnReturn()
         .padding(24)
       }
       .presentationBackground(theme.colors.background)

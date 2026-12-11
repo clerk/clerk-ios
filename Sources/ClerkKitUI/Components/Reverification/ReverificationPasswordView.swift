@@ -75,6 +75,7 @@ struct ReverificationPasswordView: View {
             } label: { isRunning in
               ContinueButtonLabelView(isActive: isRunning)
             }
+            .runsOnReturn()
             .buttonStyle(.primary())
             .disabled(password.isEmpty)
             .accessibilityIdentifier(ClerkAccessibilityIdentifiers.Reverification.continueButton)
@@ -83,6 +84,7 @@ struct ReverificationPasswordView: View {
 
           ReverificationUseAnotherMethodButton(factor: factor, stage: .firstFactor)
         }
+        .submitsOnReturn()
         .padding(.bottom, 32)
 
         SecuredByClerkView()
