@@ -62,10 +62,12 @@ struct SignInFactorTwoBackupCodeView: View {
           } label: { isRunning in
             ContinueButtonLabelView(isActive: isRunning)
           }
+          .runsOnReturn()
           .buttonStyle(.primary())
           .disabled(authState.signInBackupCode.isEmpty)
           .simultaneousGesture(TapGesture())
         }
+        .submitsOnReturn()
         .padding(.bottom, 16)
 
         if SignInFactorMode.secondFactor.showsUseAnotherMethod(signIn: signIn, currentFactor: factor, socialProviders: []) {

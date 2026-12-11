@@ -141,11 +141,13 @@ struct SignUpCollectFieldView: View {
             } label: { isRunning in
               ContinueButtonLabelView(isActive: isRunning)
             }
+            .runsOnReturn()
             .buttonStyle(.primary())
             .disabled(continueIsDisabled)
             .accessibilityIdentifier(ClerkAccessibilityIdentifiers.Auth.SignUp.continueButton)
             .simultaneousGesture(TapGesture())
         }
+        .submitsOnReturn()
 
         SecuredByClerkView()
       }

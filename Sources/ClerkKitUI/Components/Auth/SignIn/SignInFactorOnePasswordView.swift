@@ -75,11 +75,13 @@ struct SignInFactorOnePasswordView: View {
           } label: { isRunning in
             ContinueButtonLabelView(isActive: isRunning)
           }
+          .runsOnReturn()
           .buttonStyle(.primary())
           .disabled(authState.signInPassword.isEmpty)
           .accessibilityIdentifier(ClerkAccessibilityIdentifiers.Auth.SignIn.continueButton)
           .simultaneousGesture(TapGesture())
         }
+        .submitsOnReturn()
         .padding(.bottom, 16)
 
         SignInPasswordActionsView(

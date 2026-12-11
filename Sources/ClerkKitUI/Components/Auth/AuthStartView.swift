@@ -263,6 +263,7 @@ struct AuthStartView: View {
             alternativeAuthMethodsSection
           }
         }
+        .submitsOnReturn()
         .padding(.bottom, 32)
 
         SecuredByClerkView()
@@ -436,6 +437,7 @@ extension AuthStartView {
     } label: { isRunning in
       ContinueButtonLabelView(isActive: isRunning)
     }
+    .runsOnReturn()
     .buttonStyle(.primary())
     .disabled(activeIdentifier.isEmpty)
     .accessibilityIdentifier(ClerkAccessibilityIdentifiers.Auth.Start.continueButton)

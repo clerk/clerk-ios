@@ -75,6 +75,8 @@ struct SignUpCompleteProfileView: View {
                 .textContentType(.givenName)
                 .focused($focused, equals: .firstName)
                 .submitLabel(submitLabelFor(.firstName))
+                .onSubmit { moveFocus(after: .firstName) }
+                .submitScope(nextMissingEnabledField(after: .firstName) != nil)
                 .onChange(of: authState.signUpFirstName) {
                   updateFocusIfNeeded()
                 }
@@ -89,13 +91,14 @@ struct SignUpCompleteProfileView: View {
                 .textContentType(.familyName)
                 .focused($focused, equals: .lastName)
                 .submitLabel(submitLabelFor(.lastName))
+                .onSubmit { moveFocus(after: .lastName) }
+                .submitScope(nextMissingEnabledField(after: .lastName) != nil)
                 .onChange(of: authState.signUpLastName) {
                   updateFocusIfNeeded()
                 }
               }
             }
             .autocorrectionDisabled()
-            .onSubmit { handleReturnKey() }
           }
 
           if legalConsentMissing {
@@ -115,11 +118,13 @@ struct SignUpCompleteProfileView: View {
           } label: { isRunning in
             ContinueButtonLabelView(isActive: isRunning)
           }
+          .runsOnReturn()
           .buttonStyle(.primary())
           .disabled(continueIsDisabled)
           .accessibilityIdentifier(ClerkAccessibilityIdentifiers.Auth.SignUp.completeProfileContinueButton)
           .simultaneousGesture(TapGesture())
         }
+        .submitsOnReturn()
 
         SecuredByClerkView()
       }
@@ -211,14 +216,8 @@ extension SignUpCompleteProfileView {
     field == lastMissingEnabledField() ? .done : .next
   }
 
-  func handleReturnKey() {
-    guard let currentField = focused else { return }
-
-    if let nextField = nextMissingEnabledField(after: currentField) {
-      focused = nextField
-    } else {
-      focused = nil
-    }
+  func moveFocus(after field: Field) {
+    focused = nextMissingEnabledField(after: field)
   }
 
   func updateFocusIfNeeded() {

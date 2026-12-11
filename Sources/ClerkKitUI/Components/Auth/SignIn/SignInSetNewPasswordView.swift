@@ -76,6 +76,9 @@ struct SignInSetNewPasswordView: View {
           .autocorrectionDisabled()
           .accessibilityIdentifier(ClerkAccessibilityIdentifiers.Auth.SessionTask.ResetPassword.newPassword)
           .focused($focusedField, equals: .new)
+          .submitLabel(.next)
+          .onSubmit { focusedField = .confirm }
+          .submitScope()
           .hiddenTextField(text: $identifier, textContentType: .username)
           .onFirstAppear {
             focusedField = .new
@@ -130,11 +133,13 @@ struct SignInSetNewPasswordView: View {
               SpinnerView(color: theme.colors.primaryForeground)
             }
           }
+          .runsOnReturn()
           .buttonStyle(.primary())
           .disabled(resetButtonIsDisabled)
           .accessibilityIdentifier(ClerkAccessibilityIdentifiers.Auth.SessionTask.ResetPassword.submitButton)
           .simultaneousGesture(TapGesture())
         }
+        .submitsOnReturn(.done)
         .padding(.bottom, 32)
 
         SecuredByClerkView()
