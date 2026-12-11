@@ -93,9 +93,10 @@ struct OrganizationDomainEmailAddressView: View {
   private func save() async {
     guard canSubmit else { return }
 
+    let emailAddress = affiliationEmailAddress
     do {
-      let preparedDomain = try await domain.sendEmailCode(affiliationEmailAddress: affiliationEmailAddress)
-      onCodeSent(preparedDomain, affiliationEmailAddress)
+      let preparedDomain = try await domain.sendEmailCode(affiliationEmailAddress: emailAddress)
+      onCodeSent(preparedDomain, emailAddress)
     } catch {
       guard !error.isCancellationError else { return }
 
