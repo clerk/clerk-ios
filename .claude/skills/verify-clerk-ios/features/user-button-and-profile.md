@@ -37,6 +37,7 @@ Preconditions:
 | State | Where the app decides | What it takes |
 | --- | --- | --- |
 | The profile's list beside the selected page on a wide screen | `UserProfileView.swift`, `usesSplitLayout` | `UserProfileView` with the automatic layout and no `navigationPath`, given at least 700 points with a regular width: full screen on an iPad, an open iPhone Duo or a large iPhone in landscape, a page-sized sheet on a 13-inch iPad, or UserButton's sheet on a large iPhone in landscape. E2EHost opens the profile only from UserButton's sheet. CLI runs and remote sessions use an iPhone Air in portrait and the harness can't rotate it, so that sheet has a compact width and the profile keeps one stack. A run by hand (`e2e-tests/README.md`) takes any booted simulator in `CLERK_E2E_DEVICE`, so a large iPhone turned to landscape before the run can reach the split. |
+| The error that the profile shows after its `Sign out` row fails, or the sheet closing without one | `UserProfileView.swift`, `signOut(sessionId:)`, and `Auth.swift`, `signOut(sessionId:)` and `signOutOnDevice` | A sign-out request that fails, which needs a network failure or a local patch that makes `SessionAPI.remove` or `SessionAPI.removeAll` throw. With one signed-in account the SDK then signs out on the device, so the sheet closes with no error. The error stays on the profile only when a session is still active after the failure, as with a second signed-in account, which specs cannot add. |
 
 ## Gotchas
 
