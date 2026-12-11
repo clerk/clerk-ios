@@ -61,17 +61,14 @@ struct AsyncButtonReturnKeyTests {
     #expect(model.runs == 2)
   }
 
-  @Test
-  func returnInAScopedFieldMovesFocusAndReturnInTheLastFieldRunsTheButton() async throws {
+  @Test(arguments: [0, 1])
+  func returnInAnyFieldOfAMultiFieldFormRunsTheButton(fieldIndex: Int) async throws {
     let model = FormModel(text: "secret")
     let host = try await ReturnKeyHost(TwoFieldForm(model: model), isSecure: false)
     defer { host.close() }
 
-    try await pressReturn(in: host, fieldAt: 0)
-    #expect(model.focusedField == .second)
-    #expect(model.runs == 0)
+    try await pressReturn(in: host, fieldAt: fieldIndex)
 
-    try await pressReturn(in: host, fieldAt: 1)
     #expect(model.runs == 1)
   }
 
@@ -119,7 +116,6 @@ struct AsyncButtonReturnKeyTests {
     var runs = 0
     var unmarkedRuns = 0
     var outerSubmissions = 0
-    var focusedField: FormField?
     let showsSecondField: Bool
     let holdsFirstRun: Bool
     private var heldFirstRun: CheckedContinuation<Void, Never>?
@@ -206,7 +202,6 @@ struct AsyncButtonReturnKeyTests {
         .runsOnReturn()
       }
       .submitsOnReturn(.done)
-      .onChange(of: focusedField) { model.focusedField = $1 }
     }
   }
 }

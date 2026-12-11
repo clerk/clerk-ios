@@ -60,11 +60,11 @@ extension View {
   func returnMovesFocus<Field: Hashable>(_ focus: FocusState<Field?>.Binding, to nextField: Field?) -> some View {
     submitLabel(nextField == nil ? .done : .next)
       .onSubmit {
-        if nextField != nil || !returnKeySubmitsForms {
+        if !returnKeySubmitsForms {
           focus.wrappedValue = nextField
         }
       }
-      .submitScope(nextField != nil || !returnKeySubmitsForms)
+      .submitScope(!returnKeySubmitsForms)
   }
 }
 
