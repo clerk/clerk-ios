@@ -92,7 +92,7 @@ struct UserProfileChangePasswordView: View {
         .disabled(nextIsDisabled)
         .accessibilityIdentifier(ClerkAccessibilityIdentifiers.UserProfile.ChangePassword.nextButton)
       }
-      .submitsOnReturn(.next)
+      .submitsOnReturn()
       .padding(24)
     }
     #if os(iOS)
@@ -164,7 +164,7 @@ struct UserProfileChangePasswordView: View {
         .disabled(saveIsDisabled)
         .accessibilityIdentifier(ClerkAccessibilityIdentifiers.UserProfile.ChangePassword.saveButton)
       }
-      .submitsOnReturn(.done)
+      .submitsOnReturn()
       .padding(24)
     }
     #if os(iOS)
@@ -229,6 +229,7 @@ struct UserProfileChangePasswordView: View {
 
 extension UserProfileChangePasswordView {
   func showUpdatePassword() {
+    guard path.isEmpty else { return }
     path.append(Destination.updatePassword)
   }
 

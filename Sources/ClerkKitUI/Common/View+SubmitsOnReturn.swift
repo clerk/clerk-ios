@@ -18,12 +18,10 @@ extension EnvironmentValues {
 }
 
 private struct SubmitsOnReturn: ViewModifier {
-  let label: SubmitLabel
   @State private var returnKeySubmissions = 0
 
   func body(content: Content) -> some View {
     content
-      .submitLabel(label)
       .onSubmit { returnKeySubmissions += 1 }
       .submitScope()
       .environment(\.returnKeySubmissions, returnKeySubmissions)
@@ -49,22 +47,23 @@ extension View {
   }
 
   @ViewBuilder
-  func submitsOnReturn(_ label: SubmitLabel = .continue) -> some View {
+  func submitsOnReturn() -> some View {
     if returnKeySubmitsForms {
-      modifier(SubmitsOnReturn(label: label))
+      modifier(SubmitsOnReturn())
     } else {
       self
     }
   }
 
+  @ViewBuilder
   func returnMovesFocus<Field: Hashable>(_ focus: FocusState<Field?>.Binding, to nextField: Field?) -> some View {
-    submitLabel(nextField == nil ? .return : .next)
-      .onSubmit {
-        if !returnKeySubmitsForms {
-          focus.wrappedValue = nextField
-        }
-      }
-      .submitScope(!returnKeySubmitsForms)
+    if returnKeySubmitsForms {
+      self
+    } else {
+      submitLabel(nextField == nil ? .return : .next)
+        .onSubmit { focus.wrappedValue = nextField }
+        .submitScope()
+    }
   }
 }
 

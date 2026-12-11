@@ -108,7 +108,7 @@ struct ReverificationNewPasswordView: View {
           .accessibilityIdentifier(ClerkAccessibilityIdentifiers.Reverification.continueButton)
           .simultaneousGesture(TapGesture())
         }
-        .submitsOnReturn(.done)
+        .submitsOnReturn()
         .padding(.bottom, 32)
 
         SecuredByClerkView()

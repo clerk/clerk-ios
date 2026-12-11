@@ -175,7 +175,7 @@ struct AsyncButtonReturnKeyTests {
           .runsOnReturn { model.runs += 1 }
           .disabled(model.text.isEmpty)
       }
-      .submitsOnReturn(.next)
+      .submitsOnReturn()
     }
   }
 
@@ -201,7 +201,7 @@ struct AsyncButtonReturnKeyTests {
         }
         .runsOnReturn()
       }
-      .submitsOnReturn(.done)
+      .submitsOnReturn()
     }
   }
 }

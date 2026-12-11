@@ -60,7 +60,7 @@ struct UserProfilePasskeyRenameView: View {
           .buttonStyle(.primary())
           .disabled(passkeyName.isEmptyTrimmed)
         }
-        .submitsOnReturn(.done)
+        .submitsOnReturn()
         .padding(24)
       }
       #if os(iOS)

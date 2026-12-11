@@ -138,7 +138,7 @@ struct SignInSetNewPasswordView: View {
           .accessibilityIdentifier(ClerkAccessibilityIdentifiers.Auth.SessionTask.ResetPassword.submitButton)
           .simultaneousGesture(TapGesture())
         }
-        .submitsOnReturn(.done)
+        .submitsOnReturn()
         .padding(.bottom, 32)
 
         SecuredByClerkView()

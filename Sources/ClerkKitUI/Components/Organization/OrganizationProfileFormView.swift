@@ -121,7 +121,7 @@ struct OrganizationProfileFormView: View {
 
         formContent
       }
-      .submitsOnReturn(.done)
+      .submitsOnReturn()
       .padding(16)
     }
     #if os(iOS)

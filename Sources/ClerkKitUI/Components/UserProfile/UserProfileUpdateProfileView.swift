@@ -110,7 +110,7 @@ struct UserProfileUpdateProfileView: View {
               .buttonStyle(.primary())
             }
           }
-          .submitsOnReturn(.done)
+          .submitsOnReturn()
         }
         .padding(.horizontal, 24)
         .padding(.bottom, 24)

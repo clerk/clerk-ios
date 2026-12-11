@@ -79,7 +79,7 @@ struct OrganizationAddDomainView: View {
           .buttonStyle(.primary())
           .disabled(!canSubmit)
         }
-        .submitsOnReturn(.done)
+        .submitsOnReturn()
         .padding(24)
       }
       #if os(iOS)
