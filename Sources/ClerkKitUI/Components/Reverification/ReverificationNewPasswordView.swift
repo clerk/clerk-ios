@@ -58,6 +58,7 @@ struct ReverificationNewPasswordView: View {
             #endif
             .autocorrectionDisabled()
             .focused($focusedField, equals: .new)
+            .returnMovesFocus($focusedField, to: .confirm)
             .onFirstAppear {
               focusedField = .new
             }
@@ -74,6 +75,9 @@ struct ReverificationNewPasswordView: View {
             #endif
             .autocorrectionDisabled()
             .focused($focusedField, equals: .confirm)
+            .submitLabel(.done)
+            .onSubmit(continueToCode)
+            .submitScope()
 
             if let newPasswordError = flow.newPasswordError {
               ErrorText(error: newPasswordError, alignment: .leading)
@@ -96,10 +100,7 @@ struct ReverificationNewPasswordView: View {
             .clipShape(.rect(cornerRadius: theme.design.borderRadius))
           }
 
-          Button {
-            focusedField = nil
-            flow.path.append(.factor(resetFactor, .firstFactor))
-          } label: {
+          Button(action: continueToCode) {
             Text("Continue", bundle: .module)
               .frame(maxWidth: .infinity)
           }
@@ -118,6 +119,12 @@ struct ReverificationNewPasswordView: View {
     .onChange(of: flow.newPassword) {
       flow.newPasswordError = nil
     }
+  }
+
+  private func continueToCode() {
+    guard !continueIsDisabled else { return }
+    focusedField = nil
+    flow.path.append(.factor(resetFactor, .firstFactor))
   }
 }
 

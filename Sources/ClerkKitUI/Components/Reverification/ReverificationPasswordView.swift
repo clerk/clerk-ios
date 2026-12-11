@@ -45,6 +45,7 @@ struct ReverificationPasswordView: View {
             .textInputAutocapitalization(.never)
             #endif
             .focused($isFocused)
+            .onSubmit(startPasswordResetIfOffered)
             .onFirstAppear {
               isFocused = true
             }
@@ -57,10 +58,8 @@ struct ReverificationPasswordView: View {
             }
           }
 
-          if let passwordResetReason, let resetFactor = flow.resetPasswordFactor {
-            Button {
-              flow.startPasswordReset(with: resetFactor, reason: passwordResetReason)
-            } label: {
+          if passwordResetReason != nil, let resetFactor = flow.resetPasswordFactor {
+            Button(action: startPasswordResetIfOffered) {
               resetButtonLabel(resetFactor: resetFactor)
                 .lineLimit(1)
                 .truncationMode(.middle)
@@ -128,6 +127,11 @@ struct ReverificationPasswordView: View {
     } else {
       Text("Email code to \(identifier)", bundle: .module)
     }
+  }
+
+  private func startPasswordResetIfOffered() {
+    guard let passwordResetReason, let resetFactor = flow.resetPasswordFactor else { return }
+    flow.startPasswordReset(with: resetFactor, reason: passwordResetReason)
   }
 
   private func submit() async {
