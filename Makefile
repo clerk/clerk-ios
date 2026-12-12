@@ -170,7 +170,7 @@ clean:
 test:
 	@echo "Running unit tests..."
 	swift test --skip Integration --no-parallel --filter '^ClerkKitTests\.'
-	CLERK_RUN_RECONFIGURE_TESTS=1 swift test --skip Integration --no-parallel --filter '^ClerkKitTests\.ClerkReconfigureTests'
+	CLERK_RUN_RECONFIGURE_TESTS=1 swift test --skip-build --skip Integration --no-parallel --filter '^ClerkKitTests\.ClerkReconfigureTests'
 	@echo "✅ Unit tests completed!"
 
 # Build the Swift package and native macOS example app.
@@ -182,10 +182,13 @@ smoke-macos:
 
 # Run ClerkKitUI tests on iOS Simulator. TEST_UI_ACTION=build-for-testing builds them without running them.
 TEST_UI_ACTION ?= test
+TEST_UI_XCODEBUILD_FLAGS ?=
 test-ui:
 	@echo "Running ClerkKitUI tests on iOS Simulator..."
 	@mkdir -p .swiftpm/xcode/package.xcworkspace/xcshareddata
-	@printf '%s\n' \
+	@workspace_file=".swiftpm/xcode/package.xcworkspace/contents.xcworkspacedata"; \
+	tmp_workspace="$$(mktemp)"; \
+	printf '%s\n' \
 		'<?xml version="1.0" encoding="UTF-8"?>' \
 		'<Workspace' \
 		'   version = "1.0">' \
@@ -193,8 +196,13 @@ test-ui:
 		'      location = "self:">' \
 		'   </FileRef>' \
 		'</Workspace>' \
-		> .swiftpm/xcode/package.xcworkspace/contents.xcworkspacedata
-	@if [ -f Clerk.xcworkspace/xcshareddata/IDETemplateMacros.plist ]; then \
+		> "$$tmp_workspace"; \
+	if ! cmp -s "$$tmp_workspace" "$$workspace_file"; then \
+		mv "$$tmp_workspace" "$$workspace_file"; \
+	else \
+		rm -f "$$tmp_workspace"; \
+	fi
+	@if [ -f Clerk.xcworkspace/xcshareddata/IDETemplateMacros.plist ] && ! cmp -s Clerk.xcworkspace/xcshareddata/IDETemplateMacros.plist .swiftpm/xcode/package.xcworkspace/xcshareddata/IDETemplateMacros.plist; then \
 		cp Clerk.xcworkspace/xcshareddata/IDETemplateMacros.plist .swiftpm/xcode/package.xcworkspace/xcshareddata/IDETemplateMacros.plist; \
 	fi
 	@destination="$(IOS_SIMULATOR_DESTINATION)"; \
@@ -211,7 +219,7 @@ test-ui:
 		exit 1; \
 	fi; \
 	echo "Using simulator destination: $$destination"; \
-	xcodebuild $(TEST_UI_ACTION) -workspace .swiftpm/xcode/package.xcworkspace -scheme Clerk-Package -destination "$$destination" -only-testing:ClerkKitUITests
+	xcodebuild $(TEST_UI_ACTION) -workspace .swiftpm/xcode/package.xcworkspace -scheme Clerk-Package -destination "$$destination" -only-testing:ClerkKitUITests $(TEST_UI_XCODEBUILD_FLAGS)
 	@echo "✅ ClerkKitUI tests completed!"
 
 # Run only integration tests

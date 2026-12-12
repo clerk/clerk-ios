@@ -18,6 +18,7 @@ jobs:
     uses: ./.github/workflows/shared-checks.yml
     with:
       build_only: true
+      build_platforms: '["iOS", "macOS"]'
 
   notify:
     name: Notify Slack of failed main checks
@@ -72,7 +73,7 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           set -euo pipefail
-          for prefix in clerkkitui-derived-data- clerkkit-swiftpm-build-; do
+          for prefix in clerkkitui-derived-data- clerkkit-swiftpm-build- clerkkit-build-iOS- clerkkit-build-macOS-; do
             keys="$(gh cache list --repo "$GITHUB_REPOSITORY" --ref "$GITHUB_REF" --key "$prefix" --limit 100 --sort created_at --order desc --json key --jq '.[].key')"
             if ! grep -q -- "-$GITHUB_SHA\$" <<< "$keys"; then
               echo "::notice::No $prefix build was saved for $GITHUB_SHA, so none is deleted."
