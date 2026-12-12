@@ -8,6 +8,10 @@
 enum ClerkAccessibilityIdentifiers {
   static let dismissButton = "clerk.dismissButton"
 
+  static func visibilityToggle(for fieldIdentifier: String) -> String {
+    "\(fieldIdentifier).visibilityToggle"
+  }
+
   enum UserButton {
     static let profileButton = "clerk.userButton.profile"
   }

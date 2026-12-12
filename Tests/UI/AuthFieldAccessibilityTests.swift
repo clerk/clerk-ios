@@ -52,6 +52,17 @@ struct AuthFieldAccessibilityTests {
     #expect(host.labelsOfNonTextFieldElements() == ["Show password"])
   }
 
+  @Test
+  func revealButtonHasItsOwnIdentifier() async throws {
+    let host = try await AccessibilityHost(
+      ClerkTextField("Password", text: .constant(""), isSecure: true, accessibilityIdentifier: "password")
+    )
+    defer { host.close() }
+
+    let showPassword = try #require(host.element(labeled: "Show password"))
+    #expect(showPassword.value(forKey: "accessibilityIdentifier") as? String == "password.visibilityToggle")
+  }
+
   private struct Fields: View {
     @State private var email = ""
     @State private var password = ""

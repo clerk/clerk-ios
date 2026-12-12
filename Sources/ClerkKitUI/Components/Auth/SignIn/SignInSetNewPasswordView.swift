@@ -67,14 +67,14 @@ struct SignInSetNewPasswordView: View {
             text: $authState.signInNewPassword,
             isSecure: true,
             isNewPassword: true,
-            fieldState: fieldError != nil ? .error : .default
+            fieldState: fieldError != nil ? .error : .default,
+            accessibilityIdentifier: ClerkAccessibilityIdentifiers.Auth.SessionTask.ResetPassword.newPassword
           )
           .textContentType(ClerkE2EEnvironment.isEnabled ? nil : .newPassword)
           #if os(iOS)
           .textInputAutocapitalization(.never)
           #endif
           .autocorrectionDisabled()
-          .accessibilityIdentifier(ClerkAccessibilityIdentifiers.Auth.SessionTask.ResetPassword.newPassword)
           .focused($focusedField, equals: .new)
           .returnMovesFocus($focusedField, to: .confirm)
           .hiddenTextField(text: $identifier, textContentType: .username)
@@ -91,14 +91,14 @@ struct SignInSetNewPasswordView: View {
               text: $authState.signInConfirmNewPassword,
               isSecure: true,
               isNewPassword: true,
-              fieldState: fieldError != nil ? .error : .default
+              fieldState: fieldError != nil ? .error : .default,
+              accessibilityIdentifier: ClerkAccessibilityIdentifiers.Auth.SessionTask.ResetPassword.confirmPassword
             )
             .textContentType(ClerkE2EEnvironment.isEnabled ? nil : .newPassword)
             #if os(iOS)
             .textInputAutocapitalization(.never)
             #endif
             .autocorrectionDisabled()
-            .accessibilityIdentifier(ClerkAccessibilityIdentifiers.Auth.SessionTask.ResetPassword.confirmPassword)
             .focused($focusedField, equals: .confirm)
             .returnMovesFocus($focusedField, to: nil)
 

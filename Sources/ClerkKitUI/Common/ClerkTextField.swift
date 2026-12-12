@@ -147,6 +147,7 @@ struct ClerkTextField: View {
           .scaleEffect(isFocusedOrFilled ? (12 / 17) : 1, anchor: .topLeading)
           .animation(.default, value: isFocusedOrFilled)
       }
+      .accessibilityIdentifier(accessibilityIdentifier)
 
       if isSecure {
         Button {
@@ -163,6 +164,7 @@ struct ClerkTextField: View {
         .accessibilityLabel(
           Text(revealText ? "Hide password" : "Show password", bundle: .module)
         )
+        .accessibilityIdentifier(ClerkAccessibilityIdentifiers.visibilityToggle(for: accessibilityIdentifier))
       }
     }
     .opacity(isEnabled ? 1 : 0.6)
@@ -170,7 +172,6 @@ struct ClerkTextField: View {
     .padding(.vertical, 6)
     .frame(minHeight: 56)
     .contentShape(.rect)
-    .accessibilityIdentifier(accessibilityIdentifier)
     .onTapGesture {
       if isSecure {
         focused = revealText ? .regular : .secure
