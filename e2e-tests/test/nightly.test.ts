@@ -89,14 +89,14 @@ describe('when the end-to-end tests run', () => {
 
 describe('a step that hangs', () => {
   it('ends at the time limit of its own step, well before the time limit of the job', () => {
-    const e2e = job('e2e-tests');
-    const steps = e2e.split(/\n(?= {6}- name: )/).filter((step) => /"\$CLI" (up|run) /.test(step));
+    const shard = job('shard');
+    const steps = shard.split(/\n(?= {6}- name: )/).filter((step) => /"\$CLI" (up|run) /.test(step));
     assert.deepEqual(
       {
-        job: Number(/^ {4}timeout-minutes: (\d+)$/m.exec(e2e)?.[1]),
+        job: Number(/^ {4}timeout-minutes: (\d+)$/m.exec(shard)?.[1]),
         steps: steps.map((step) => [/- name: (.+)/.exec(step)?.[1], Number(/^ {8}timeout-minutes: (\d+)$/m.exec(step)?.[1])]),
       },
-      { job: 90, steps: [['Build E2EHost and boot a simulator', 25], ['Run the end-to-end tests', 45]] },
+      { job: 60, steps: [['Build E2EHost and boot a simulator', 25], ['Run the end-to-end tests', 25]] },
     );
   });
 });
@@ -106,14 +106,14 @@ describe('the Slack message about a failed nightly run', () => {
     assert.ok(job('notify').length > 0, 'the workflow has a notify job');
     assert.deepEqual(
       {
-        'a scheduled run whose tests failed': runs('notify', { event: 'schedule', results: { 'e2e-tests': 'failure' } }),
-        'a scheduled run that could not start': runs('notify', { event: 'schedule', results: { plan: 'failure', 'e2e-tests': 'skipped' } }),
-        'a scheduled run that ran out of time': runs('notify', { event: 'schedule', results: { 'e2e-tests': 'cancelled' } }),
-        'a scheduled run that was cancelled': runs('notify', { event: 'schedule', results: { 'e2e-tests': 'cancelled' }, runCancelled: true }),
+        'a scheduled run whose tests failed': runs('notify', { event: 'schedule', results: { shard: 'failure', 'e2e-tests': 'failure' } }),
+        'a scheduled run that could not start': runs('notify', { event: 'schedule', results: { plan: 'failure', 'prepare-host': 'skipped', shard: 'skipped', 'e2e-tests': 'skipped' } }),
+        'a scheduled run that ran out of time': runs('notify', { event: 'schedule', results: { shard: 'cancelled', 'e2e-tests': 'failure' } }),
+        'a scheduled run that was cancelled': runs('notify', { event: 'schedule', results: { shard: 'cancelled', 'e2e-tests': 'cancelled' }, runCancelled: true }),
         'a scheduled run that passed': runs('notify', { event: 'schedule' }),
-        'a scheduled run in a fork': runs('notify', { event: 'schedule', results: { plan: 'skipped', 'e2e-tests': 'skipped' } }),
-        'a release, or a run a person started, that failed': runs('notify', { event: 'workflow_dispatch', results: { 'e2e-tests': 'failure' } }),
-        'a run a person started that was cancelled': runs('notify', { event: 'workflow_dispatch', results: { 'e2e-tests': 'cancelled' }, runCancelled: true }),
+        'a scheduled run in a fork': runs('notify', { event: 'schedule', results: { plan: 'skipped', 'prepare-host': 'skipped', shard: 'skipped', 'e2e-tests': 'skipped' } }),
+        'a release, or a run a person started, that failed': runs('notify', { event: 'workflow_dispatch', results: { shard: 'failure', 'e2e-tests': 'failure' } }),
+        'a run a person started that was cancelled': runs('notify', { event: 'workflow_dispatch', results: { shard: 'cancelled', 'e2e-tests': 'cancelled' }, runCancelled: true }),
       },
       {
         'a scheduled run whose tests failed': true,
