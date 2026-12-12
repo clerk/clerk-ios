@@ -38,7 +38,7 @@ Preconditions:
 
 ## Gotchas
 
-- `clerk.reverification.password` matches both the secure field and its revealed twin, so use `.first()`.
+- `clerk.reverification.password` names the password field only. The show or hide password button beside it is `clerk.reverification.password.visibilityToggle`.
 - XCTest blanks secure fields in screenshots, including one on the screen under a pushed screen. A screenshot of the other methods screen pushed over the password screen has a black bar across its first row, so the email code test takes it from a user with no password.
 - A ticket sign-in verifies the first factor, so `Protected action` runs without the sheet for one to two minutes after launch. The session token carries the factor age in whole minutes, and `clerk.has(reverification:)` adds the whole minutes since the token was issued (`SessionAuthorization.swift`, `agedFactorVerificationAge`). The one-minute requirement fails once that sum reaches one: 60 seconds after the token was issued with an age of 0, without a refresh, or up to about two minutes after the sign-in when a refresh carried an age still rounded down to 0. The spec waits 150 seconds. `clerk.reverify` with a requirement doesn't check the age at all, so `Require 1FA` shows the sheet even right after launch, while `Protected action` still runs without it.
 - Wait a second after the protected action's sheet shows before tapping its button. At full speed, `run --no-video`, a tap sent while the sheet is still sliding up can miss the button, so the action never runs and the reverification sheet never shows. Paced video runs wait on their own. Before this wait, `reverify-action` failed in about one run in ten, more under load.

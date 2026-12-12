@@ -36,6 +36,7 @@ Clerk's test mode makes these identities safe to type into the real app.
 | Pick a method from the list | `clerk.auth.signIn.alternativeMethod.<strategy>`, for example `clerk.auth.signIn.alternativeMethod.email_code` |
 | Sign-up email, password, continue | `clerk.auth.signUp.emailAddress`, `clerk.auth.signUp.password`, `clerk.auth.signUp.continue` |
 | Sign-up code field | `clerk.auth.signUp.code` |
+| Show or hide password button beside a password field | The field's identifier with `.visibilityToggle`, for example `clerk.auth.signUp.password.visibilityToggle` |
 | Legal consent, when shown | `clerk.auth.signUp.legalAccepted` |
 | MFA setup choices | `clerk.auth.sessionTask.setupMfa.smsCode`, `clerk.auth.sessionTask.setupMfa.authenticatorApp` |
 
