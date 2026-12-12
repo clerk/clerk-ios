@@ -1,4 +1,4 @@
-import { cpSync, rmSync } from 'node:fs';
+import { cpSync, existsSync, rmSync } from 'node:fs';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { run } from '@clerk/internal-mobile-e2e/core/exec';
@@ -21,13 +21,19 @@ export const host: HostAdapter = {
   appId: app.id,
   buildInputs: () => BUILD_INPUTS,
   async build(platform, key, into) {
+    const path = join(into, 'E2EHost.app') as ScratchPath;
+    const prebuilt = process.env.VERIFY_PREBUILT_APP?.trim() ?? '';
+    if (prebuilt !== '' && existsSync(prebuilt)) {
+      rmSync(path, { recursive: true, force: true });
+      cpSync(prebuilt, path, { recursive: true, verbatimSymlinks: true });
+      return { platform, key, appId: APP_ID, path, source: 'local' };
+    }
     const derived = join(into, '..', 'derived');
     const result = await run('xcodebuild', [...BUILD_HOST, derived], { cwd: WORKTREE, env: withoutClerkKeys(process.env) });
     if (result.code !== 0) {
       const tail = `${result.stdout}\n${result.stderr}`.split('\n').filter((line) => line.trim().length > 0).slice(-15).join('\n');
       throw new VerifyFailure('BUILD_FAILED', `xcodebuild exited ${result.code}:\n${tail}`, 'fix the build error above, then rerun {cli} up');
     }
-    const path = join(into, 'E2EHost.app') as ScratchPath;
     rmSync(path, { recursive: true, force: true });
     cpSync(builtHost(derived), path, { recursive: true, verbatimSymlinks: true });
     return { platform, key, appId: APP_ID, path, source: 'local' };

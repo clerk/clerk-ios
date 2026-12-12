@@ -173,13 +173,16 @@ describe('the runners of the macOS jobs', () => {
       'shared-checks.yml test-ui': 'macos-26',
       'shared-checks.yml build': 'macos-26',
       'verify-app-cache.yml store': 'xcode-27',
-      'verify-e2e.yml e2e-tests': 'xcode-27',
+      'verify-e2e.yml prepare-host': 'xcode-27',
+      'verify-e2e.yml shard': 'xcode-27',
     });
   });
 
   it('take the end-to-end runner from the caller, so the nightly and a dispatch, which pass no input, fall back to xcode-27', () => {
     const workflow = read('verify-e2e.yml');
-    assert.equal(/^ {4}runs-on: (.+)$/m.exec(workflow.slice(workflow.indexOf('\n  e2e-tests:\n')))?.[1], "${{ inputs.macos_runner || vars.VERIFY_CI_RUNNER || 'xcode-27' }}");
+    for (const name of ['prepare-host', 'shard']) {
+      assert.equal(/^ {4}runs-on: (.+)$/m.exec(workflow.slice(workflow.indexOf(`\n  ${name}:\n`)))?.[1], "${{ inputs.macos_runner || vars.VERIFY_CI_RUNNER || 'xcode-27' }}");
+    }
   });
 
   it('are named by a Blacksmith label only in the release workflow', () => {

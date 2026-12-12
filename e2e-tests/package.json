@@ -10,9 +10,9 @@
     "node": ">=24.8.0 <25"
   },
   "devDependencies": {
-    "@clerk/internal-mobile-e2e": "github:clerk/internal-mobile-e2e#137bb50aebfa07b03356e88b63bc57601ae0cd04",
+    "@clerk/internal-mobile-e2e": "github:clerk/internal-mobile-e2e#1478ea3d3ec104c46f901889b426429639cc9af2",
     "@types/node": "24.19.1",
-    "e2e": "0.23.0",
+    "e2e": "0.26.0",
     "typescript": "7.0.2"
   },
   "allowScripts": {

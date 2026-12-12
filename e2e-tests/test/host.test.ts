@@ -52,6 +52,26 @@ describe('the clerk-ios host build', () => {
       rmSync(scratch, { recursive: true, force: true });
     }
   });
+
+  it('reuses a prebuilt E2EHost bundle from VERIFY_PREBUILT_APP without invoking xcodebuild', async () => {
+    const scratch = mkdtempSync(join(tmpdir(), 'verify-host-prebuilt-'));
+    mkdirSync(join(scratch, 'bin'));
+    writeFileSync(join(scratch, 'bin', 'xcodebuild'), '#!/bin/sh\nexit 99\n', { mode: 0o755 });
+    const prebuilt = join(scratch, 'stored', 'E2EHost.app');
+    mkdirSync(prebuilt, { recursive: true });
+    writeFileSync(join(prebuilt, 'Info.plist'), 'prebuilt-marker');
+    const before = { ...process.env };
+    Object.assign(process.env, { VERIFY_PREBUILT_APP: prebuilt, PATH: `${join(scratch, 'bin')}${delimiter}${process.env.PATH}` });
+    try {
+      const built = await host.build('ios', 'ios-0000' as BuildKey, join(scratch, 'build') as ScratchPath, () => {});
+      assert.equal(built.path, join(scratch, 'build', 'E2EHost.app'));
+      assert.equal(readFileSync(join(built.path, 'Info.plist'), 'utf8'), 'prebuilt-marker');
+    } finally {
+      for (const name of Object.keys(process.env)) if (!(name in before)) delete process.env[name];
+      Object.assign(process.env, before);
+      rmSync(scratch, { recursive: true, force: true });
+    }
+  });
 });
 
 describe('the clerk-ios host with a remote device', () => {
