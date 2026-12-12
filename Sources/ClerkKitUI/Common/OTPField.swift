@@ -64,8 +64,8 @@ struct OTPField: View {
         .frame(maxWidth: .infinity, maxHeight: .infinity)
     }
     .onChange(of: code) { oldValue, newValue in
-      let previousCode = String(oldValue.prefix(numberOfInputs))
-      code = String(newValue.prefix(numberOfInputs))
+      let previousCode = Self.code(from: oldValue, numberOfInputs: numberOfInputs)
+      code = Self.code(from: newValue, numberOfInputs: numberOfInputs)
       if previousCode == code { return }
 
       startSubmissionIfNeeded()
@@ -92,6 +92,10 @@ struct OTPField: View {
     .task(id: submissionID) {
       await submitActiveCodes()
     }
+  }
+
+  nonisolated static func code(from text: String, numberOfInputs: Int) -> String {
+    String(text.filter { $0.isASCII && $0.isNumber }.prefix(numberOfInputs))
   }
 
   private func startSubmissionIfNeeded() {
