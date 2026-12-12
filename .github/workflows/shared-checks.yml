@@ -304,22 +304,58 @@ jobs:
           echo "$RUNNER_TEMP/bin" >> "$GITHUB_PATH"
 
       # A fresh simulator's background services keep the runner's cores busy for minutes after boot and
-      # starve the tests. simslim turns them off before the first boot. WatchConnectivityTransportTests
-      # use WCSession, so wcd stays on.
-      - name: Boot the simulator without its background services
-        if: ${{ !inputs.build_only }}
-        env:
-          SIMSLIM_BOOT_TIMEOUT: 15m
-          SIMSLIM_SPAWN_TIMEOUT: 5m
-        run: simslim on "${{ steps.simulator.outputs.udid }}" --keep com.apple.wcd
-
+      # starve the tests. simslim turns them off before the first boot, and booting it while xcodebuild
+      # builds the test bundle hides the simulator boot time. WatchConnectivityTransportTests use
+      # WCSession, so wcd stays on.
       - name: Run ClerkKitUI tests
         if: ${{ !inputs.build_only }}
-        run: make test-ui IOS_SIMULATOR_DESTINATION='platform=iOS Simulator,id=${{ steps.simulator.outputs.udid }}'
+        env:
+          IOS_SIMULATOR_UDID: ${{ steps.simulator.outputs.udid }}
+          SIMSLIM_BOOT_TIMEOUT: 15m
+          SIMSLIM_SPAWN_TIMEOUT: 5m
+        run: |
+          set -euo pipefail
+          xcodebuild_flags=""
+          if [ -f ~/Library/Developer/Xcode/DerivedData/.package-swift.sha256 ] && shasum -a 256 -c ~/Library/Developer/Xcode/DerivedData/.package-swift.sha256 >/dev/null 2>&1; then
+            if [ -f ~/Library/Developer/Xcode/DerivedData/.package.resolved ]; then
+              mkdir -p .swiftpm/xcode/package.xcworkspace/xcshareddata/swiftpm
+              cp ~/Library/Developer/Xcode/DerivedData/.package.resolved .swiftpm/xcode/package.xcworkspace/xcshareddata/swiftpm/Package.resolved
+              xcodebuild_flags="-onlyUsePackageVersionsFromResolvedFile -skipPackageUpdates"
+            else
+              xcodebuild_flags="-skipPackageUpdates"
+            fi
+          fi
+
+          simslim_log="$RUNNER_TEMP/simslim.log"
+          simslim on "$IOS_SIMULATOR_UDID" --keep com.apple.wcd > "$simslim_log" 2>&1 &
+          simslim_pid=$!
+          trap 'kill "$simslim_pid" 2>/dev/null || true' EXIT
+
+          make test-ui IOS_SIMULATOR_DESTINATION="platform=iOS Simulator,id=$IOS_SIMULATOR_UDID" TEST_UI_ACTION=build-for-testing TEST_UI_XCODEBUILD_FLAGS="$xcodebuild_flags"
+
+          simslim_status=0
+          wait "$simslim_pid" || simslim_status=$?
+          trap - EXIT
+          cat "$simslim_log"
+          if [ "$simslim_status" -ne 0 ]; then
+            exit "$simslim_status"
+          fi
+
+          make test-ui IOS_SIMULATOR_DESTINATION="platform=iOS Simulator,id=$IOS_SIMULATOR_UDID" TEST_UI_ACTION=test-without-building TEST_UI_XCODEBUILD_FLAGS="$xcodebuild_flags"
 
       - name: Build the ClerkKitUI tests
         if: inputs.build_only
         run: make test-ui IOS_SIMULATOR_DESTINATION='platform=iOS Simulator,id=${{ steps.simulator.outputs.udid }}' TEST_UI_ACTION=build-for-testing
+
+      - name: Record the package inputs alongside the Xcode build
+        if: github.event_name == 'push'
+        run: |
+          set -euo pipefail
+          mkdir -p ~/Library/Developer/Xcode/DerivedData
+          shasum -a 256 Package.swift > ~/Library/Developer/Xcode/DerivedData/.package-swift.sha256
+          if [ -f .swiftpm/xcode/package.xcworkspace/xcshareddata/swiftpm/Package.resolved ]; then
+            cp .swiftpm/xcode/package.xcworkspace/xcshareddata/swiftpm/Package.resolved ~/Library/Developer/Xcode/DerivedData/.package.resolved
+          fi
 
       - name: Save the Xcode build for later runs
         if: github.event_name == 'push'
@@ -330,7 +366,6 @@ jobs:
 
   build:
     name: Build ${{ matrix.platform }}
-    if: ${{ !inputs.build_only }}
     runs-on: ${{ inputs.macos_runner }}
     timeout-minutes: 45
     strategy:
@@ -349,7 +384,36 @@ jobs:
           sw_vers
           xcodebuild -version
 
+      - name: Name the Xcode build cache
+        id: build-cache
+        run: echo "prefix=clerkkit-build-${{ matrix.platform }}-${{ runner.arch }}-$(xcodebuild -version | tr -s ' \n' '-')" >> "$GITHUB_OUTPUT"
+
+      # Only a push to main saves the build, and only PR and merge queue CI restore one, so both build on main. A push,
+      # the nightly and the release build from scratch and resolve the newest dependency releases.
+      - name: Restore the Xcode build of the last main push
+        if: github.event_name == 'pull_request' || github.event_name == 'merge_group'
+        uses: actions/cache/restore@v6.1.0
+        with:
+          path: ~/Library/Developer/Xcode/BuildCache/${{ matrix.platform }}
+          key: ${{ steps.build-cache.outputs.prefix }}${{ github.sha }}
+          restore-keys: ${{ steps.build-cache.outputs.prefix }}
+
+      - name: Let Xcode ignore the inodes of a restored build
+        run: defaults write com.apple.dt.XCBuild IgnoreFileSystemDeviceInodeChanges -bool YES
+
+      - name: Give each file a modification time from its content
+        run: |
+          set -euo pipefail
+          git ls-files -s -z | perl -0ne '
+            my ($mode, $oid, $path) = /\A(\d+) ([0-9a-f]+) \d\t(.*)\0\z/s or die "unexpected ls-files entry: $_";
+            next if $mode eq "120000" || $mode eq "160000";
+            my $time = 946684800 + hex(substr($oid, 0, 7));
+            utime($time, $time, $path) or die "$path: $!";
+          '
+
       - name: Build for ${{ matrix.platform }}
+        env:
+          EVENT_NAME: ${{ github.event_name }}
         run: |
           set -euo pipefail
           echo "Building for ${{ matrix.platform }} using xcodebuild..."
@@ -362,13 +426,67 @@ jobs:
             visionOS) destination="generic/platform=visionOS Simulator" ;;
             *) echo "❌ Unknown platform: ${{ matrix.platform }}"; exit 1 ;;
           esac
-          for scheme in ClerkKit ClerkKitUI; do
-            xcodebuild build -workspace Clerk.xcworkspace -scheme "$scheme" -destination "$destination"
-          done
+
+          cache_dir="$HOME/Library/Developer/Xcode/BuildCache/${{ matrix.platform }}"
+          packages_dir="$cache_dir/SourcePackages"
+          mkdir -p "$cache_dir"
+
+          package_flags=()
+          if [ -f "$cache_dir/.package-swift.sha256" ] && shasum -a 256 -c "$cache_dir/.package-swift.sha256" >/dev/null 2>&1; then
+            if [ -f "$cache_dir/.package.resolved" ]; then
+              mkdir -p Clerk.xcworkspace/xcshareddata/swiftpm
+              cp "$cache_dir/.package.resolved" Clerk.xcworkspace/xcshareddata/swiftpm/Package.resolved
+              package_flags=(-onlyUsePackageVersionsFromResolvedFile -skipPackageUpdates)
+            else
+              package_flags=(-skipPackageUpdates)
+            fi
+          fi
+
+          # PR, merge queue, and main cache pushes build the runner's active architecture so iOS Simulator
+          # does not compile both arm64 and x86_64 on every PR. Nightly and release builds remain universal.
+          arch_flags=()
+          if [ "$EVENT_NAME" = "pull_request" ] || [ "$EVENT_NAME" = "merge_group" ] || [ "$EVENT_NAME" = "push" ]; then
+            arch_flags=("ARCHS=$(uname -m)" "ONLY_ACTIVE_ARCH=YES")
+          fi
+
+          # ClerkKitUI depends on ClerkKit, so building ClerkKitUI compiles both libraries in one pass.
+          xcodebuild build \
+            -workspace Clerk.xcworkspace \
+            -scheme ClerkKitUI \
+            -destination "$destination" \
+            -derivedDataPath "$cache_dir/DerivedData" \
+            -clonedSourcePackagesDirPath "$packages_dir" \
+            ${package_flags[@]+"${package_flags[@]}"} \
+            ${arch_flags[@]+"${arch_flags[@]}"}
+
           # Xcode builds a Swift package without APPLICATION_EXTENSION_API_ONLY even when an app
           # extension links it, so only this build catches ClerkKit code that extensions can't use.
+          # Keeping its intermediates in a separate derived data path prevents it from invalidating the
+          # ClerkKitUI build cache.
           echo "Building ClerkKit for ${{ matrix.platform }} with only the APIs app extensions can use..."
-          xcodebuild build -workspace Clerk.xcworkspace -scheme ClerkKit -destination "$destination" APPLICATION_EXTENSION_API_ONLY=YES
+          xcodebuild build \
+            -workspace Clerk.xcworkspace \
+            -scheme ClerkKit \
+            -destination "$destination" \
+            -derivedDataPath "$cache_dir/DerivedData-AppExt" \
+            -clonedSourcePackagesDirPath "$packages_dir" \
+            ${package_flags[@]+"${package_flags[@]}"} \
+            ${arch_flags[@]+"${arch_flags[@]}"} \
+            APPLICATION_EXTENSION_API_ONLY=YES
+
+          if [ "$EVENT_NAME" = "push" ]; then
+            shasum -a 256 Package.swift > "$cache_dir/.package-swift.sha256"
+            if [ -f Clerk.xcworkspace/xcshareddata/swiftpm/Package.resolved ]; then
+              cp Clerk.xcworkspace/xcshareddata/swiftpm/Package.resolved "$cache_dir/.package.resolved"
+            fi
+          fi
+
+      - name: Save the Xcode build for later runs
+        if: github.event_name == 'push'
+        uses: actions/cache/save@v6.1.0
+        with:
+          path: ~/Library/Developer/Xcode/BuildCache/${{ matrix.platform }}
+          key: ${{ steps.build-cache.outputs.prefix }}${{ github.sha }}
 
   e2e-runner-tests:
     name: E2E runner tests

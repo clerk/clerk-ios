@@ -200,11 +200,12 @@ describe('a push to main', () => {
       })
       .map((step) => /- name: (.+)/.exec(step)![1]!);
 
-  it('only builds the test jobs and saves their builds, since the merge queue already ran every check on the commit it pushed', () => {
+  it('only builds the cached jobs and saves their builds, since the merge queue already ran every check on the commit it pushed', () => {
     assert.equal(passed('checks.yml', 'build_only'), 'true');
+    assert.equal(buildPlatforms('checks.yml'), '["iOS", "macOS"]');
     assert.deepEqual(
       ['format-and-lint', 'build', 'e2e-runner-tests', 'test', 'test-ui'].map((name) => /^ {4}if: (.+)$/m.exec(job(name))?.[1]),
-      ['${{ !inputs.build_only }}', '${{ !inputs.build_only }}', '${{ !inputs.build_only }}', undefined, undefined],
+      ['${{ !inputs.build_only }}', undefined, '${{ !inputs.build_only }}', undefined, undefined],
     );
     const buildOnly = { test: steps('test', true), 'test-ui': steps('test-ui', true) };
     assert.ok(buildOnly.test.includes('Build the unit tests') && !buildOnly.test.includes('Run unit tests'));
@@ -212,9 +213,14 @@ describe('a push to main', () => {
     assert.ok(!buildOnly['test-ui'].some((name) => name.includes('simslim') || name.startsWith('Boot the simulator')));
   });
 
-  it('builds the ClerkKitUI tests with the command a pull request tests them with', () => {
-    const run = (name: string): string => /^ {8}run: (.+)$/m.exec(job('test-ui').split(/\n(?= {6}- name: )/).find((step) => step.includes(`- name: ${name}\n`))!)![1]!;
-    assert.equal(run('Build the ClerkKitUI tests'), `${run('Run ClerkKitUI tests')} TEST_UI_ACTION=build-for-testing`);
+  it('builds the ClerkKitUI tests with build-for-testing, overlapping simslim boot with the build on PRs', () => {
+    const buildStep = /^ {8}run: (.+)$/m.exec(job('test-ui').split(/\n(?= {6}- name: )/).find((step) => step.includes('- name: Build the ClerkKitUI tests\n'))!)![1]!;
+    const runScript = script('Run ClerkKitUI tests', job('test-ui'));
+    assert.match(buildStep, /make test-ui IOS_SIMULATOR_DESTINATION='platform=iOS Simulator,id=\$\{\{ steps\.simulator\.outputs\.udid \}\}' TEST_UI_ACTION=build-for-testing/);
+    assert.match(runScript, /simslim on "\$IOS_SIMULATOR_UDID" --keep com\.apple\.wcd .* &/);
+    assert.match(runScript, /TEST_UI_ACTION=build-for-testing/);
+    assert.match(runScript, /wait "\$simslim_pid"/);
+    assert.match(runScript, /TEST_UI_ACTION=test-without-building/);
   });
 });
 
@@ -514,9 +520,10 @@ describe('the saved builds of the ClerkKit tests on macOS and the ClerkKitUI tes
   const caches = {
     test: { restore: 'Restore the SwiftPM build of the last main push', save: 'Save the SwiftPM build for later runs' },
     'test-ui': { restore: 'Restore the Xcode build of the last main push', save: 'Save the Xcode build for later runs' },
+    build: { restore: 'Restore the Xcode build of the last main push', save: 'Save the Xcode build for later runs' },
   };
 
-  it('give each tracked file a modification time from its content in both jobs, so a restored build sees only changed files as changed', () => {
+  it('give each tracked file a modification time from its content in every cached job, so a restored build sees only changed files as changed', () => {
     const stamped = (job: string): number[] => {
       const repo = mkdtempSync(join(tmpdir(), 'build-cache-times-'));
       const git = (...args: string[]): void => {
@@ -538,7 +545,10 @@ describe('the saved builds of the ClerkKit tests on macOS and the ClerkKitUI tes
       return seconds;
     };
 
-    assert.deepEqual({ test: stamped('test'), 'test-ui': stamped('test-ui') }, { test: [1162696418, 1160997964, 1162696418], 'test-ui': [1162696418, 1160997964, 1162696418] });
+    assert.deepEqual(
+      { test: stamped('test'), 'test-ui': stamped('test-ui'), build: stamped('build') },
+      { test: [1162696418, 1160997964, 1162696418], 'test-ui': [1162696418, 1160997964, 1162696418], build: [1162696418, 1160997964, 1162696418] },
+    );
   });
 
   it('restore a build only in PR and merge queue CI and save one only from a push to main, so main, the nightly and the release always build from scratch', () => {
@@ -565,12 +575,15 @@ describe('the saved builds of the ClerkKit tests on macOS and the ClerkKitUI tes
     };
     const prCiRestoresMainSaves = {
       'checks.yml': { restores: [], saves: ['push'] },
-            'nightly-checks.yml': { restores: [], saves: [] },
+      'nightly-checks.yml': { restores: [], saves: [] },
       'release-sdk.yml': { restores: [], saves: [] },
       'pr-ci.yml': { restores: ['pull_request', 'merge_group'], saves: [] },
     };
 
-    assert.deepEqual({ test: events('test'), 'test-ui': events('test-ui') }, { test: prCiRestoresMainSaves, 'test-ui': prCiRestoresMainSaves });
+    assert.deepEqual(
+      { test: events('test'), 'test-ui': events('test-ui'), build: events('build') },
+      { test: prCiRestoresMainSaves, 'test-ui': prCiRestoresMainSaves, build: prCiRestoresMainSaves },
+    );
   });
 
   it('keep only the newest build of each job on main once a push saved its own, and delete none of a job whose push saved nothing', () => {
@@ -579,6 +592,8 @@ describe('the saved builds of the ClerkKit tests on macOS and the ClerkKitUI tes
     const gone = 'e'.repeat(40);
     const ui = 'clerkkitui-derived-data-ARM64-Xcode-26.6-Build-version-17F113-';
     const macOS = 'clerkkit-swiftpm-build-ARM64-Xcode-26.6-Build-version-17F113-';
+    const buildIos = 'clerkkit-build-iOS-ARM64-Xcode-26.6-Build-version-17F113-';
+    const buildMacos = 'clerkkit-build-macOS-ARM64-Xcode-26.6-Build-version-17F113-';
     const deleted = (saved: string[]): string[] => {
       const work = mkdtempSync(join(tmpdir(), 'build-cache-cleanup-'));
       mkdirSync(join(work, 'bin'));
@@ -606,17 +621,26 @@ esac
     };
     const olderXcode = (prefix: string): string => `${prefix.replace('26.6-Build-version-17F113', '26.0-Build-version-17A324')}${'b'.repeat(40)}`;
 
-    assert.deepEqual(deleted([`${ui}${sha}`, `${ui}${'a'.repeat(40)}`, olderXcode(ui), `${macOS}${sha}`, `${macOS}${'a'.repeat(40)}`, olderXcode(macOS)]), [
-      `${ui}${'a'.repeat(40)}`,
-      olderXcode(ui),
-      `${macOS}${'a'.repeat(40)}`,
-      olderXcode(macOS),
-    ].sort());
+    assert.deepEqual(
+      deleted([
+        `${ui}${sha}`,
+        `${ui}${'a'.repeat(40)}`,
+        olderXcode(ui),
+        `${macOS}${sha}`,
+        `${macOS}${'a'.repeat(40)}`,
+        olderXcode(macOS),
+        `${buildIos}${sha}`,
+        `${buildIos}${'a'.repeat(40)}`,
+        `${buildMacos}${sha}`,
+        `${buildMacos}${'a'.repeat(40)}`,
+      ]),
+      [`${ui}${'a'.repeat(40)}`, olderXcode(ui), `${macOS}${'a'.repeat(40)}`, olderXcode(macOS), `${buildIos}${'a'.repeat(40)}`, `${buildMacos}${'a'.repeat(40)}`].sort(),
+    );
     assert.deepEqual(deleted([`${ui}${sha}`, `${ui}${'a'.repeat(40)}`, `${macOS}${'a'.repeat(40)}`]), [`${ui}${'a'.repeat(40)}`]);
     assert.deepEqual(deleted([`${ui}${'a'.repeat(40)}`, `${macOS}${sha}`, `${macOS}${'a'.repeat(40)}`]), [`${macOS}${'a'.repeat(40)}`]);
     assert.deepEqual(deleted([`${ui}${newer}`, `${ui}${sha}`, `${macOS}${newer}`, `${macOS}${sha}`]), [`${ui}${sha}`, `${macOS}${sha}`].sort());
     assert.deepEqual(deleted([`${ui}${sha}`, `${ui}${gone}`, `${macOS}${sha}`, `${macOS}${'a'.repeat(40)}`]), [`${macOS}${'a'.repeat(40)}`]);
-    assert.deepEqual(deleted([`${ui}${sha}`, `${macOS}${sha}`]), []);
+    assert.deepEqual(deleted([`${ui}${sha}`, `${macOS}${sha}`, `${buildIos}${sha}`, `${buildMacos}${sha}`]), []);
   });
 });
 
