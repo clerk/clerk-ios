@@ -96,7 +96,7 @@ describe('a step that hangs', () => {
         job: Number(/^ {4}timeout-minutes: (\d+)$/m.exec(e2e)?.[1]),
         steps: steps.map((step) => [/- name: (.+)/.exec(step)?.[1], Number(/^ {8}timeout-minutes: (\d+)$/m.exec(step)?.[1])]),
       },
-      { job: 90, steps: [['Build E2EHost and boot a simulator', 25], ['Run the end-to-end tests', 45]] },
+      { job: 110, steps: [['Build E2EHost and boot a simulator', 25], ['Run the end-to-end tests', 70]] },
     );
   });
 });
