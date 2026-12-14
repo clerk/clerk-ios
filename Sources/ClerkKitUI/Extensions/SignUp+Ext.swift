@@ -18,14 +18,20 @@ extension SignUp {
   }
 
   @MainActor
-  var emailVerificationStrategy: FactorStrategy {
+  func emailVerificationStrategy(preferredEmailStrategy: FactorStrategy? = nil) -> FactorStrategy {
     if let strategy = emailVerification?.strategy {
       return strategy
     }
 
-    if let verifications = Clerk.shared.environment?.userSettings.attributes["email_address"]?.verifications,
-       verifications.contains(FactorStrategy.emailLink.rawValue)
+    let verifications = Clerk.shared.environment?.userSettings.attributes["email_address"]?.verifications ?? []
+    if let preferredEmailStrategy,
+       preferredEmailStrategy == .emailCode || preferredEmailStrategy == .emailLink,
+       verifications.contains(preferredEmailStrategy.rawValue)
     {
+      return preferredEmailStrategy
+    }
+
+    if verifications.contains(FactorStrategy.emailLink.rawValue) {
       return .emailLink
     }
 

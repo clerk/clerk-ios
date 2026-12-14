@@ -354,14 +354,18 @@ extension AuthView {
     return configured(with: config)
   }
 
-  /// Sets the email strategy that sign-in starts on when an email address can use both the
-  /// email code and the email link. By default, it starts on the email link.
+  /// Sets the preferred email strategy for sign-in and for sign-up email verification.
   ///
-  /// Only `.emailCode` and `.emailLink` have an effect, and only when sign-in would start on
-  /// an email strategy and the preferred one is available for the email address being signed
-  /// in with. A passkey, password, phone code, or SSO first factor is never replaced.
+  /// Only `.emailCode` and `.emailLink` have an effect. For sign-in, it applies only when
+  /// sign-in would start on an email strategy and the preferred one is available for the
+  /// email address being signed in with. A passkey, password, phone code, or SSO first factor
+  /// is never replaced. For sign-up, it applies when the instance enables the preferred
+  /// strategy for email verification, and a verification that has already started keeps
+  /// its strategy. Without a preference, a sign-in that starts on an email strategy uses the
+  /// email link when the address can use both, and sign-up verifies with the email link when
+  /// the instance offers it.
   ///
-  /// - Parameter strategy: The email strategy to start on. `nil`, the default, keeps the
+  /// - Parameter strategy: The email strategy to prefer. `nil`, the default, keeps the
   ///   default behavior.
   /// - Returns: A view with the preferred email strategy configured.
   public func preferredEmailStrategy(_ strategy: FactorStrategy?) -> AuthView {

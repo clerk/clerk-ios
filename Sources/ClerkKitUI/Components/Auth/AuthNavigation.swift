@@ -113,7 +113,7 @@ final class AuthNavigation {
         path = []
         return
       }
-      if signUp.emailVerificationStrategy == .emailLink {
+      if signUp.emailVerificationStrategy(preferredEmailStrategy: preferredEmailStrategy) == .emailLink {
         path.append(AuthView.Destination.signUpEmailLink)
       } else {
         path.append(AuthView.Destination.signUpCode(.email(emailAddress)))
