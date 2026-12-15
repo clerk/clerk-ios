@@ -166,11 +166,12 @@ clean:
 	@echo "Cleaning Swift package build artifacts..."
 	swift package clean
 
-# Run ClerkKitTests on macOS
+# Run ClerkKitTests and the macOS-only ClerkKitUITests on macOS
 test:
 	@echo "Running unit tests..."
 	swift test --skip Integration --no-parallel --filter '^ClerkKitTests\.'
 	CLERK_RUN_RECONFIGURE_TESTS=1 swift test --skip-build --skip Integration --no-parallel --filter '^ClerkKitTests\.ClerkReconfigureTests'
+	swift test --skip-build --no-parallel --filter '^ClerkKitUITests\.AsyncButtonReturnKeyTests'
 	@echo "✅ Unit tests completed!"
 
 # Build the Swift package and native macOS example app.
