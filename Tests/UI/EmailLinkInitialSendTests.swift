@@ -37,6 +37,14 @@ struct EmailLinkInitialSendTests {
       lastLinkWasSentHere: true
     ))
   }
+
+  @Test
+  func doesNotSendOnceTheEmailIsVerified() {
+    #expect(!EmailLinkVerificationView.needsInitialLink(
+      currentVerification: Verification(status: .verified, strategy: .emailLink),
+      lastLinkWasSentHere: false
+    ))
+  }
 }
 
 #endif

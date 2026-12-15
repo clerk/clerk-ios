@@ -53,7 +53,7 @@ struct EmailLinkVerificationView: View {
     }
     .clerkErrorPresenting($error)
     .background(theme.colors.background)
-    .taskOnce {
+    .task {
       await AuthFlowRequestScope.withOwner(authFlowRequestOwnerId) {
         await sendInitialLinkIfNeeded()
       }
@@ -255,6 +255,9 @@ extension EmailLinkVerificationView {
   }
 
   static func needsInitialLink(currentVerification: Verification?, lastLinkWasSentHere: Bool) -> Bool {
+    if currentVerification?.status == .verified {
+      return false
+    }
     guard currentVerification?.strategy == .emailLink, currentVerification?.status == .unverified else {
       return true
     }
@@ -300,6 +303,10 @@ extension EmailLinkVerificationView {
       }
       deliveryState = .sent
     } catch {
+      guard !error.isCancellationError else {
+        deliveryState = .idle
+        return
+      }
       deliveryState = .failed(error)
       self.error = error
       ClerkLogger.error("Failed to send email link", error: error)
