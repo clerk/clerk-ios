@@ -38,13 +38,14 @@ Preconditions:
 | State | Where the app decides | Why |
 | --- | --- | --- |
 | The Members screen with no tab | `OrganizationMembersView.swift`, `availableTabs` | Unreachable by design. The screen has no tab when the member can neither read nor manage memberships, and the same check hides the `Members` row in `OrganizationProfileView.swift`, so the profile never opens the screen in that state. Only a role revoked while the screen is open shows it, for a moment. |
+| The `Requests` tab while `domains_enabled` is off | `OrganizationScope.swift`, `OrganizationAccess` | Access & Onboarding is on. The environment's `organization_settings` sends `access_and_onboarding_enabled` only for an instance with Access & Onboarding's feature flags on, and the Platform API can't turn them on. A build with a local change that sets the field shows the tab. |
 | The role-set warning on Members and on Invite | `OrganizationMembersTabView.swift`, `OrganizationInviteMembersView.swift` | An instance that is moving its organizations to another role set. Specs cannot start that move. |
 
 Seeding also reaches these states, and no spec drives them yet: the Members screen with no tab control (it shows only when the member can see two or more of `Members`, `Invitations`, and `Requests`) and no `Invite`, and no `Update profile` or `Delete organization`, for the `org:e2e_domains_reader` member; another member's row with `Change role` and `Remove member`, for an admin with a second member.
 
 No spec drives these actions yet either: `Revoke invitation` on a sent invitation, `Accept request` and `Reject request` on a request (`OrganizationMembersRows.swift`), leaving the organization past its confirmation, and the logo controls of `Update profile`, `Photo library`, `Choose file`, and `Remove current logo` (`OrganizationProfileFormView.swift`).
 
-These states need other settings, which a test can set with `host.useSettings`, and no spec drives them yet. With `domains_enabled` off, the profile has no `Verified domains` row and Members has no `Requests` tab. An organization created while `admin_delete_enabled` is off has no `Delete organization` row. `Invite` is off once the members and the pending invitations reach `max_allowed_memberships`, which is three on the standard settings, so two invitations turn it off.
+These states need other settings, which a test can set with `host.useSettings`, and no spec drives them yet. With `domains_enabled` off, the profile has no `Verified domains` row, and Members has no `Requests` tab unless Access & Onboarding is on. An organization created while `admin_delete_enabled` is off has no `Delete organization` row. `Invite` is off once the members and the pending invitations reach `max_allowed_memberships`, which is three on the standard settings, so two invitations turn it off.
 
 A change to the role-set warning is shown on a build with a local change that is not part of the pull request, and the pull request says so. Name the change and the screens it affects, and keep the spec in `specs/explored/`.
 
