@@ -25,9 +25,9 @@ describe('the README list of test files that need the CLI', () => {
     const readme = readFileSync(join(import.meta.dirname, '..', 'README.md'), 'utf8');
     const section = readme.split('## Test files that need the CLI')[1]!.split('\n## ')[0]!;
     const listed = [...section.matchAll(/^- `(specs\/[^`]+)`$/gm)].map((match) => match[1]!).sort();
-    const needCli = readdirSync(SPECS, { recursive: true, encoding: 'utf8' })
-      .filter((file) => file.endsWith('.e2e.ts') && /host\.(useSettings|useMinimumAppVersion)\(/.test(readFileSync(join(SPECS, file), 'utf8')))
-      .map((file) => `specs/${file}`)
+    const needCli = featureSources()
+      .filter(([, source]) => /host\.(useSettings|useMinimumAppVersion)\(/.test(source))
+      .map(([file]) => `specs/features/${file}`)
       .sort();
     assert.deepEqual(listed, needCli);
   });
