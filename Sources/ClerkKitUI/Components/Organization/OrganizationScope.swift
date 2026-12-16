@@ -54,7 +54,7 @@ struct OrganizationAccess: OptionSet, Hashable {
     }
     if membership.canManageMemberships {
       access.insert(.manageMemberships)
-      if environment?.organizationSettings.domains.enabled == true {
+      if environment?.organizationSettings.allowsMembershipRequests == true {
         access.insert(.manageMembershipRequests)
       }
     }
@@ -65,6 +65,12 @@ struct OrganizationAccess: OptionSet, Hashable {
       access.insert(.manageDomains)
     }
     self = access
+  }
+}
+
+extension Clerk.Environment.OrganizationSettings {
+  var allowsMembershipRequests: Bool {
+    domains.enabled || accessAndOnboardingEnabled
   }
 }
 

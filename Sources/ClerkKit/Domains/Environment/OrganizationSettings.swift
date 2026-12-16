@@ -13,6 +13,7 @@ extension Clerk.Environment {
     public var domains: Domains
     public var slug: Slug
     public var organizationCreationDefaults: CreationDefaults
+    package var accessAndOnboardingEnabled: Bool = false
 
     public struct Actions: Codable, Equatable, Sendable {
       public var adminDelete: Bool
@@ -58,6 +59,7 @@ extension Clerk.Environment.OrganizationSettings {
     domains = try container.decodeIfPresent(Domains.self, forKey: .domains) ?? defaults.domains
     slug = try container.decodeIfPresent(Slug.self, forKey: .slug) ?? defaults.slug
     organizationCreationDefaults = try container.decodeIfPresent(CreationDefaults.self, forKey: .organizationCreationDefaults) ?? defaults.organizationCreationDefaults
+    accessAndOnboardingEnabled = try container.decodeIfPresent(Bool.self, forKey: .accessAndOnboardingEnabled) ?? defaults.accessAndOnboardingEnabled
   }
 }
 
