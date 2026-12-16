@@ -16,7 +16,7 @@ struct OrganizationInviteMembersView: View {
   private let onComplete: ((OrganizationInviteMembersCompletion) async -> Void)?
 
   @State private var rolesStore = OrganizationScopedStore { OrganizationRolesDataSource(scope: $0) }
-  @State private var emailAddresses: [String] = []
+  @State private var emailAddresses = OrganizationInviteEmailAddresses()
   @State private var selectedRoleKey = ""
   @State private var error: Error?
 
@@ -47,7 +47,7 @@ struct OrganizationInviteMembersView: View {
   private var canSubmit: Bool {
     !isLoadingRoles
       && !hasRoleSetMigration
-      && !emailAddresses.isEmpty
+      && !emailAddresses.submittable.isEmpty
       && roleOptions.contains { $0.key == selectedRoleKey }
   }
 
@@ -105,7 +105,7 @@ struct OrganizationInviteMembersView: View {
           .foregroundStyle(theme.colors.foreground)
       }
     }
-    .onChange(of: emailAddresses) { _, _ in
+    .onChange(of: emailAddresses.submittable) { _, _ in
       clearErrors()
     }
     .onChange(of: selectedRoleKey) { _, _ in
@@ -232,7 +232,7 @@ struct OrganizationInviteMembersView: View {
   private func submit() async {
     error = nil
 
-    let submittedEmailAddresses = emailAddresses
+    let submittedEmailAddresses = emailAddresses.submittable
     guard !submittedEmailAddresses.isEmpty, roleOptions.contains(where: { $0.key == selectedRoleKey }) else { return }
     guard let organization = roles?.scope.organization else {
       error = ClerkClientError(message: "Unable to send invitations without an active organization.", localizationBundle: .module)
@@ -283,18 +283,63 @@ enum OrganizationInviteMembersCompletion {
   case sentInvitations
 }
 
+struct OrganizationInviteEmailAddresses: Equatable {
+  private(set) var tags: [String] = []
+  var draft = ""
+
+  private static let delimiters = CharacterSet(charactersIn: ",;\n\t ")
+
+  var submittable: [String] {
+    let trimmedDraft = draft.trimmingCharacters(in: .whitespacesAndNewlines)
+    guard Self.isValid(trimmedDraft), !tags.contains(trimmedDraft) else {
+      return tags
+    }
+
+    return tags + [trimmedDraft]
+  }
+
+  mutating func splitDraft() {
+    guard draft.rangeOfCharacter(from: Self.delimiters) != nil else { return }
+
+    var invalidFragments: [String] = []
+    draft
+      .components(separatedBy: Self.delimiters)
+      .map { $0.trimmingCharacters(in: .whitespacesAndNewlines) }
+      .filter { !$0.isEmpty }
+      .forEach { emailAddress in
+        if Self.isValid(emailAddress), !tags.contains(emailAddress) {
+          tags.append(emailAddress)
+        } else {
+          invalidFragments.append(emailAddress)
+        }
+      }
+
+    draft = invalidFragments.joined(separator: " ")
+  }
+
+  mutating func commitDraft() {
+    let trimmedDraft = draft.trimmingCharacters(in: .whitespacesAndNewlines)
+    guard Self.isValid(trimmedDraft), !tags.contains(trimmedDraft) else { return }
+
+    tags.append(trimmedDraft)
+    draft = ""
+  }
+
+  mutating func remove(_ emailAddress: String) {
+    tags.removeAll { $0 == emailAddress }
+  }
+
+  private static func isValid(_ emailAddress: String) -> Bool {
+    emailAddress.range(of: #"^\S+@\S+\.\S+$"#, options: .regularExpression) != nil
+  }
+}
+
 private struct OrganizationInviteEmailAddressField: View {
   @Environment(\.clerkTheme) private var theme
 
-  @Binding var emailAddresses: [String]
+  @Binding var emailAddresses: OrganizationInviteEmailAddresses
 
-  @State private var emailAddressTags: [String] = []
-  @State private var emailAddressDraft = ""
   @FocusState private var emailFieldIsFocused: Bool
-
-  private var emailAddressDelimiters: CharacterSet {
-    CharacterSet(charactersIn: ",;\n\t ")
-  }
 
   var body: some View {
     VStack(alignment: .leading, spacing: 4) {
@@ -305,13 +350,14 @@ private struct OrganizationInviteEmailAddressField: View {
         .accessibilityHidden(true)
 
       WrappingHStack(alignment: .leading, spacing: 6, lineSpacing: 6) {
-        ForEach(emailAddressTags, id: \.self) { emailAddress in
+        ForEach(emailAddresses.tags, id: \.self) { emailAddress in
           OrganizationInviteEmailTagView(emailAddress: emailAddress) {
-            removeEmailAddressTag(emailAddress)
+            emailAddresses.remove(emailAddress)
+            emailFieldIsFocused = true
           }
         }
 
-        TextField("", text: $emailAddressDraft)
+        TextField("", text: $emailAddresses.draft)
           .accessibilityLabel(Text("Enter email addresses", bundle: .module))
           .font(theme.fonts.body)
           .foregroundStyle(theme.colors.inputForeground)
@@ -325,7 +371,7 @@ private struct OrganizationInviteEmailAddressField: View {
           .focused($emailFieldIsFocused)
           .frame(minWidth: 24, minHeight: 24, alignment: .leading)
           .onSubmit {
-            commitValidEmailAddressDraft()
+            emailAddresses.commitDraft()
           }
           .onFirstAppear {
             emailFieldIsFocused = true
@@ -345,80 +391,9 @@ private struct OrganizationInviteEmailAddressField: View {
     .onTapGesture {
       emailFieldIsFocused = true
     }
-    .onChange(of: emailAddressDraft) { _, newValue in
-      handleEmailAddressDraftChange(newValue)
+    .onChange(of: emailAddresses.draft) {
+      emailAddresses.splitDraft()
     }
-  }
-
-  private func handleEmailAddressDraftChange(_ value: String) {
-    guard value.rangeOfCharacter(from: emailAddressDelimiters) != nil else {
-      syncEmailAddresses(tags: emailAddressTags, draft: value)
-      return
-    }
-
-    var nextTags = emailAddressTags
-    var invalidFragments: [String] = []
-
-    value
-      .components(separatedBy: emailAddressDelimiters)
-      .map { $0.trimmingCharacters(in: .whitespacesAndNewlines) }
-      .filter { !$0.isEmpty }
-      .forEach { emailAddress in
-        if isValidEmailAddress(emailAddress), !nextTags.contains(emailAddress) {
-          nextTags.append(emailAddress)
-        } else {
-          invalidFragments.append(emailAddress)
-        }
-      }
-
-    let nextDraft = invalidFragments.joined(separator: " ")
-
-    if nextTags != emailAddressTags {
-      emailAddressTags = nextTags
-    }
-
-    if nextDraft != emailAddressDraft {
-      emailAddressDraft = nextDraft
-    }
-
-    syncEmailAddresses(tags: nextTags, draft: nextDraft)
-  }
-
-  private func commitValidEmailAddressDraft() {
-    let trimmedDraft = emailAddressDraft.trimmingCharacters(in: .whitespacesAndNewlines)
-    guard isValidEmailAddress(trimmedDraft), !emailAddressTags.contains(trimmedDraft) else { return }
-
-    let nextTags = emailAddressTags + [trimmedDraft]
-    emailAddressTags = nextTags
-    emailAddressDraft = ""
-    syncEmailAddresses(tags: nextTags, draft: "")
-  }
-
-  private func removeEmailAddressTag(_ emailAddress: String) {
-    let nextTags = emailAddressTags.filter { $0 != emailAddress }
-    emailAddressTags = nextTags
-    syncEmailAddresses(tags: nextTags, draft: emailAddressDraft)
-    emailFieldIsFocused = true
-  }
-
-  private func syncEmailAddresses(tags: [String], draft: String) {
-    let submittableEmailAddresses = makeSubmittableEmailAddresses(tags: tags, draft: draft)
-    if emailAddresses != submittableEmailAddresses {
-      emailAddresses = submittableEmailAddresses
-    }
-  }
-
-  private func makeSubmittableEmailAddresses(tags: [String], draft: String) -> [String] {
-    let trimmedDraft = draft.trimmingCharacters(in: .whitespacesAndNewlines)
-    guard isValidEmailAddress(trimmedDraft), !tags.contains(trimmedDraft) else {
-      return tags
-    }
-
-    return tags + [trimmedDraft]
-  }
-
-  private func isValidEmailAddress(_ emailAddress: String) -> Bool {
-    emailAddress.range(of: #"^\S+@\S+\.\S+$"#, options: .regularExpression) != nil
   }
 }
 
