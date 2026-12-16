@@ -107,6 +107,8 @@ struct OrganizationInviteEmailAddressesTests {
     var addresses = typedAddresses()
 
     addresses.clear(ifMembershipChangedFrom: scope(org: "org_a"), to: nil)
+    #expect(addresses == OrganizationInviteEmailAddresses())
+
     addresses.draft = "lee@example.com"
     addresses.clear(ifMembershipChangedFrom: nil, to: scope(org: "org_b"))
 
