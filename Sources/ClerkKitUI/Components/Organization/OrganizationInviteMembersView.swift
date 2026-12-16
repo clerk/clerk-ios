@@ -118,9 +118,7 @@ struct OrganizationInviteMembersView: View {
       selectDefaultRoleIfNeeded()
     }
     .onChange(of: scope, initial: true) { oldScope, newScope in
-      if let oldScope, let newScope, !newScope.isSameMembership(as: oldScope) {
-        emailAddresses = OrganizationInviteEmailAddresses()
-      }
+      emailAddresses.clear(ifMembershipChangedFrom: oldScope, to: newScope)
       rolesStore.bind(newScope)
     }
     #if os(macOS)
@@ -330,6 +328,12 @@ struct OrganizationInviteEmailAddresses: Equatable {
 
   mutating func remove(_ emailAddress: String) {
     tags.removeAll { $0 == emailAddress }
+  }
+
+  mutating func clear(ifMembershipChangedFrom oldScope: OrganizationScope?, to newScope: OrganizationScope?) {
+    if oldScope?.membership != newScope?.membership {
+      self = Self()
+    }
   }
 
   private static func isValid(_ emailAddress: String) -> Bool {

@@ -72,9 +72,9 @@ struct OrganizationScopedStoreTests {
   func membershipIgnoresAccess() {
     let member = scope(org: "org_a", access: [.readMemberships])
 
-    #expect(member.isSameMembership(as: scope(org: "org_a", access: [.readMemberships, .manageMemberships])))
-    #expect(!member.isSameMembership(as: scope(org: "org_b")))
-    #expect(!member.isSameMembership(as: scope(org: "org_a", user: "user_b")))
+    #expect(member.membership == scope(org: "org_a", access: [.readMemberships, .manageMemberships]).membership)
+    #expect(member.membership != scope(org: "org_b").membership)
+    #expect(member.membership != scope(org: "org_a", user: "user_b").membership)
   }
 
   @Test

@@ -29,12 +29,17 @@ struct OrganizationScope: Equatable {
     self.access = access
   }
 
-  func isSameMembership(as other: Self) -> Bool {
-    userID == other.userID && organization.id == other.organization.id
+  struct Membership: Equatable {
+    let userID: String
+    let organizationID: String
+  }
+
+  var membership: Membership {
+    Membership(userID: userID, organizationID: organization.id)
   }
 
   static func == (lhs: Self, rhs: Self) -> Bool {
-    lhs.isSameMembership(as: rhs) && lhs.access == rhs.access
+    lhs.membership == rhs.membership && lhs.access == rhs.access
   }
 }
 
