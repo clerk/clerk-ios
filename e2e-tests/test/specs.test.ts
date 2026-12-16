@@ -20,6 +20,19 @@ describe('the spec files', () => {
   });
 });
 
+describe('the README list of test files that need the CLI', () => {
+  it('names every spec that calls host.useSettings or host.useMinimumAppVersion, because a run by hand fails at that call', () => {
+    const readme = readFileSync(join(import.meta.dirname, '..', 'README.md'), 'utf8');
+    const section = readme.split('## Test files that need the CLI')[1]!.split('\n## ')[0]!;
+    const listed = [...section.matchAll(/^- `(specs\/[^`]+)`$/gm)].map((match) => match[1]!).sort();
+    const needCli = featureSources()
+      .filter(([, source]) => /host\.(useSettings|useMinimumAppVersion)\(/.test(source))
+      .map(([file]) => `specs/features/${file}`)
+      .sort();
+    assert.deepEqual(listed, needCli);
+  });
+});
+
 describe('the screenshot labels of the committed specs', () => {
   it('are each used once, because a run keeps one screenshot for a label', () => {
     const takenIn = new Map<string, string[]>();
