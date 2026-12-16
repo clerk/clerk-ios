@@ -117,8 +117,11 @@ struct OrganizationInviteMembersView: View {
       }
       selectDefaultRoleIfNeeded()
     }
-    .onChange(of: scope, initial: true) {
-      rolesStore.bind(scope)
+    .onChange(of: scope, initial: true) { oldScope, newScope in
+      if let oldScope, let newScope, !newScope.isSameMembership(as: oldScope) {
+        emailAddresses = OrganizationInviteEmailAddresses()
+      }
+      rolesStore.bind(newScope)
     }
     #if os(macOS)
     .frame(minWidth: 420, maxWidth: 520, minHeight: 320)
