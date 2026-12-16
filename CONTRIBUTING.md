@@ -77,7 +77,7 @@ After running `make setup`, you're ready to start developing!
 - `make lint` - Run SwiftLint to check code quality
 - `make lint-fix` - Run SwiftLint with auto-fix where possible
 - `make check` - Run both format-check and lint (for CI)
-- `make test` - Run `ClerkKitTests` on macOS
+- `make test` - Run `ClerkKitTests` and the macOS-only `AsyncButtonReturnKeyTests` on macOS
 - `make test-ui` - Run `ClerkKitUITests` on iOS Simulator
 - `make test-integration` - Run only integration tests (requires `.keys.json` file; Clerk employees only)
 - `make fetch-test-keys` - Fetch integration test keys from 1Password (optional, for Clerk employees only; auto-installs CLI if needed)
@@ -185,11 +185,11 @@ This project uses **Swift Testing** for package unit and integration tests, and 
 
 ### Unit and UI Tests
 
-`ClerkKitTests` live in `Tests/` and use mocked API responses via the `Mocker` library. `ClerkKitUITests` live in `Tests/UI` and run on an iOS Simulator.
+`ClerkKitTests` live in `Tests/` and use mocked API responses via the `Mocker` library. `ClerkKitUITests` live in `Tests/UI` and run on an iOS Simulator, except the macOS-only `AsyncButtonReturnKeyTests`, which `make test` runs on macOS.
 
 **Running unit tests:**
 ```bash
-make test  # Run ClerkKitTests on macOS
+make test  # Run ClerkKitTests and the macOS-only AsyncButtonReturnKeyTests on macOS
 make test-ui  # Run ClerkKitUITests on iOS Simulator
 ```
 

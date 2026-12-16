@@ -21,7 +21,7 @@ help:
 	@echo "  make check         - Run format-check, lint, and E2E hook checks (for CI)"
 	@echo "  make check-e2e-hooks - Verify E2E-only product hooks remain reviewed"
 	@echo "  make check-clerk-presentations - Verify ClerkUIContext carries every environment object ClerkKitUI reads"
-	@echo "  make test          - Run ClerkKitTests on macOS"
+	@echo "  make test          - Run ClerkKitTests and the macOS-only AsyncButtonReturnKeyTests on macOS"
 	@echo "  make test-ui       - Run ClerkKitUI tests on iOS Simulator"
 	@echo "  make test-integration - Run only integration tests"
 	@echo "  make smoke-macos   - Build the Swift package and MacExampleApp on macOS"
@@ -166,11 +166,12 @@ clean:
 	@echo "Cleaning Swift package build artifacts..."
 	swift package clean
 
-# Run ClerkKitTests on macOS
+# Run ClerkKitTests and the macOS-only AsyncButtonReturnKeyTests on macOS
 test:
 	@echo "Running unit tests..."
 	swift test --skip Integration --no-parallel --filter '^ClerkKitTests\.'
 	CLERK_RUN_RECONFIGURE_TESTS=1 swift test --skip-build --skip Integration --no-parallel --filter '^ClerkKitTests\.ClerkReconfigureTests'
+	swift test --skip-build --no-parallel --filter '^ClerkKitUITests\.AsyncButtonReturnKeyTests'
 	@echo "✅ Unit tests completed!"
 
 # Build the Swift package and native macOS example app.
