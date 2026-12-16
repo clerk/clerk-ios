@@ -74,6 +74,7 @@ struct OrganizationSettingsDecodingTests {
     #expect(env.organizationSettings.domains == defaults.domains)
     #expect(env.organizationSettings.slug == defaults.slug)
     #expect(env.organizationSettings.organizationCreationDefaults == defaults.organizationCreationDefaults)
+    #expect(env.organizationSettings.accessAndOnboardingEnabled == false)
   }
 
   @Test
@@ -111,7 +112,8 @@ struct OrganizationSettingsDecodingTests {
         "default_role": "org:member"
       },
       "slug": { "disabled": true },
-      "organization_creation_defaults": { "enabled": true }
+      "organization_creation_defaults": { "enabled": true },
+      "access_and_onboarding_enabled": true
     }
     """
     let data = try environmentJSON(organizationSettings: json)
@@ -126,5 +128,6 @@ struct OrganizationSettingsDecodingTests {
     #expect(env.organizationSettings.domains.defaultRole == "org:member")
     #expect(env.organizationSettings.slug.disabled == true)
     #expect(env.organizationSettings.organizationCreationDefaults.enabled == true)
+    #expect(env.organizationSettings.accessAndOnboardingEnabled == true)
   }
 }
