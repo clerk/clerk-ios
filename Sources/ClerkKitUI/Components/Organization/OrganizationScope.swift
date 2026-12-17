@@ -29,8 +29,17 @@ struct OrganizationScope: Equatable {
     self.access = access
   }
 
+  struct Membership: Equatable {
+    let userID: String
+    let organizationID: String
+  }
+
+  var membership: Membership {
+    Membership(userID: userID, organizationID: organization.id)
+  }
+
   static func == (lhs: Self, rhs: Self) -> Bool {
-    lhs.userID == rhs.userID && lhs.organization.id == rhs.organization.id && lhs.access == rhs.access
+    lhs.membership == rhs.membership && lhs.access == rhs.access
   }
 }
 

@@ -69,6 +69,15 @@ struct OrganizationScopedStoreTests {
   }
 
   @Test
+  func membershipIgnoresAccess() {
+    let member = scope(org: "org_a", access: [.readMemberships])
+
+    #expect(member.membership == scope(org: "org_a", access: [.readMemberships, .manageMemberships]).membership)
+    #expect(member.membership != scope(org: "org_b").membership)
+    #expect(member.membership != scope(org: "org_a", user: "user_b").membership)
+  }
+
+  @Test
   func accessIsPartOfTheScope() {
     let store = makeStore()
     store.bind(scope(org: "org_a"))
