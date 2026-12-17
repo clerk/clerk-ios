@@ -138,6 +138,45 @@ struct OrganizationInviteEmailAddressesTests {
   }
 
   @Test
+  func fixingAKeptFragmentInPlaceDoesNotTagItUntilItIsFinished() {
+    var addresses = OrganizationInviteEmailAddresses()
+    addresses.type("grace@example,")
+    #expect(addresses.draft == "grace@example ")
+
+    addresses.insert(".com", beforeLast: 1)
+
+    #expect(addresses.tags.isEmpty)
+    #expect(addresses.draft == "grace@example.com ")
+    #expect(addresses.submittable == ["grace@example.com"])
+
+    addresses.type(",")
+
+    #expect(addresses.tags == ["grace@example.com"])
+    #expect(addresses.draft.isEmpty)
+  }
+
+  @Test
+  func aDomainKeyInsertedAfterTypingDoesNotFinishTheAddress() {
+    var addresses = OrganizationInviteEmailAddresses()
+    addresses.type("ada@example")
+
+    addresses.paste(".com")
+
+    #expect(addresses.tags.isEmpty)
+    #expect(addresses.draft == "ada@example.com")
+  }
+
+  @Test
+  func pastingOneAddressIntoAnEmptyFieldTagsIt() {
+    var addresses = OrganizationInviteEmailAddresses()
+
+    addresses.paste("ada@example.com")
+
+    #expect(addresses.tags == ["ada@example.com"])
+    #expect(addresses.draft.isEmpty)
+  }
+
+  @Test
   func anAccessChangeKeepsTheAddresses() {
     var addresses = typedAddresses()
 
@@ -192,6 +231,14 @@ extension OrganizationInviteEmailAddresses {
     for character in text {
       let oldDraft = draft
       draft.append(character)
+      splitDraft(changedFrom: oldDraft)
+    }
+  }
+
+  fileprivate mutating func insert(_ text: String, beforeLast offset: Int) {
+    for character in text {
+      let oldDraft = draft
+      draft.insert(character, at: draft.index(draft.endIndex, offsetBy: -offset))
       splitDraft(changedFrom: oldDraft)
     }
   }

@@ -300,6 +300,10 @@ struct OrganizationInviteEmailAddresses: Equatable {
 
   mutating func splitDraft(changedFrom oldDraft: String) {
     let wasInsertedAtOnce = draft.count - oldDraft.count > 1
+    let addedADelimiter = Self.delimiterCount(in: draft) > Self.delimiterCount(in: oldDraft)
+    let replacedTheWholeDraft = oldDraft.isEmpty && wasInsertedAtOnce
+    guard addedADelimiter || replacedTheWholeDraft else { return }
+
     split(lastPieceIsFinished: wasInsertedAtOnce)
   }
 
@@ -351,6 +355,10 @@ struct OrganizationInviteEmailAddresses: Equatable {
 
   private func isNewTag(_ emailAddress: String) -> Bool {
     Self.isValid(emailAddress) && !tags.contains(emailAddress)
+  }
+
+  private static func delimiterCount(in text: String) -> Int {
+    text.unicodeScalars.count { delimiters.contains($0) }
   }
 
   private static func isValid(_ emailAddress: String) -> Bool {
