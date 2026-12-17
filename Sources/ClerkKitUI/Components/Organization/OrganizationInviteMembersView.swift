@@ -32,6 +32,10 @@ struct OrganizationInviteMembersView: View {
     roles?.roles ?? []
   }
 
+  private var loadedRoleKeys: [String]? {
+    isLoadingRoles ? nil : roleOptions.map(\.key)
+  }
+
   private var isLoadingRoles: Bool {
     scope != nil && roles?.isLoading != false
   }
@@ -111,11 +115,15 @@ struct OrganizationInviteMembersView: View {
     .onChange(of: selectedRoleKey) { _, _ in
       clearErrors()
     }
-    .onChange(of: roleOptions.map(\.key), initial: true) { _, keys in
-      if !keys.contains(selectedRoleKey) {
-        selectedRoleKey = ""
-      }
-      selectDefaultRoleIfNeeded()
+    .onChange(of: loadedRoleKeys, initial: true) { _, keys in
+      selectedRoleKey = Self.roleKey(
+        keeping: selectedRoleKey,
+        loadedKeys: keys,
+        defaultKey: clerk.environment?.organizationSettings.domains.defaultRole
+      )
+    }
+    .onChange(of: scope?.membership) { _, _ in
+      selectedRoleKey = ""
     }
     .onChange(of: scope, initial: true) { oldScope, newScope in
       emailAddresses.clear(ifMembershipChangedFrom: oldScope, to: newScope)
@@ -262,15 +270,17 @@ struct OrganizationInviteMembersView: View {
     roles?.error = nil
   }
 
-  private func selectDefaultRoleIfNeeded() {
-    guard selectedRoleKey.isEmpty else { return }
+  static func roleKey(keeping selectedKey: String, loadedKeys: [String]?, defaultKey: String?) -> String {
+    guard let loadedKeys else { return selectedKey }
 
-    let defaultRoleKey = clerk.environment?.organizationSettings.domains.defaultRole
-    if let defaultRoleKey, roleOptions.contains(where: { $0.key == defaultRoleKey }) {
-      selectedRoleKey = defaultRoleKey
-    } else if roleOptions.count == 1, let role = roleOptions.first {
-      selectedRoleKey = role.key
+    if loadedKeys.contains(selectedKey) {
+      return selectedKey
+    } else if let defaultKey, loadedKeys.contains(defaultKey) {
+      return defaultKey
+    } else if loadedKeys.count == 1, let onlyKey = loadedKeys.first {
+      return onlyKey
     }
+    return ""
   }
 }
 
