@@ -291,39 +291,20 @@ struct OrganizationInviteEmailAddresses: Equatable {
   private static let delimiters = CharacterSet(charactersIn: ",;\n\t ")
 
   var submittable: [String] {
-    let trimmedDraft = draft.trimmingCharacters(in: .whitespacesAndNewlines)
-    guard Self.isValid(trimmedDraft), !tags.contains(trimmedDraft) else {
-      return tags
+    draftPieces.reduce(into: tags) { addresses, piece in
+      if Self.isValid(piece), !addresses.contains(piece) {
+        addresses.append(piece)
+      }
     }
-
-    return tags + [trimmedDraft]
   }
 
-  mutating func splitDraft() {
-    guard draft.rangeOfCharacter(from: Self.delimiters) != nil else { return }
-
-    var invalidFragments: [String] = []
-    draft
-      .components(separatedBy: Self.delimiters)
-      .map { $0.trimmingCharacters(in: .whitespacesAndNewlines) }
-      .filter { !$0.isEmpty }
-      .forEach { emailAddress in
-        if Self.isValid(emailAddress), !tags.contains(emailAddress) {
-          tags.append(emailAddress)
-        } else {
-          invalidFragments.append(emailAddress)
-        }
-      }
-
-    draft = invalidFragments.joined(separator: " ")
+  mutating func splitDraft(changedFrom oldDraft: String) {
+    let wasInsertedAtOnce = draft.count - oldDraft.count > 1
+    split(lastPieceIsFinished: wasInsertedAtOnce)
   }
 
   mutating func commitDraft() {
-    let trimmedDraft = draft.trimmingCharacters(in: .whitespacesAndNewlines)
-    guard Self.isValid(trimmedDraft), !tags.contains(trimmedDraft) else { return }
-
-    tags.append(trimmedDraft)
-    draft = ""
+    split(lastPieceIsFinished: true)
   }
 
   mutating func remove(_ emailAddress: String) {
@@ -334,6 +315,42 @@ struct OrganizationInviteEmailAddresses: Equatable {
     if oldScope?.membership != newScope?.membership {
       self = Self()
     }
+  }
+
+  private var draftPieces: [String] {
+    draft
+      .components(separatedBy: Self.delimiters)
+      .map { $0.trimmingCharacters(in: .whitespacesAndNewlines) }
+      .filter { !$0.isEmpty }
+  }
+
+  private mutating func split(lastPieceIsFinished: Bool) {
+    var finishedPieces = draft
+      .components(separatedBy: Self.delimiters)
+      .map { $0.trimmingCharacters(in: .whitespacesAndNewlines) }
+    var unfinishedPiece = finishedPieces.removeLast()
+    if lastPieceIsFinished, isNewTag(unfinishedPiece) {
+      finishedPieces.append(unfinishedPiece)
+      unfinishedPiece = ""
+    }
+
+    var keptPieces: [String] = []
+    for piece in finishedPieces where !piece.isEmpty {
+      if isNewTag(piece) {
+        tags.append(piece)
+      } else {
+        keptPieces.append(piece)
+      }
+    }
+
+    let newDraft = keptPieces.map { $0 + " " }.joined() + unfinishedPiece
+    if newDraft != draft {
+      draft = newDraft
+    }
+  }
+
+  private func isNewTag(_ emailAddress: String) -> Bool {
+    Self.isValid(emailAddress) && !tags.contains(emailAddress)
   }
 
   private static func isValid(_ emailAddress: String) -> Bool {
@@ -398,8 +415,8 @@ private struct OrganizationInviteEmailAddressField: View {
     .onTapGesture {
       emailFieldIsFocused = true
     }
-    .onChange(of: emailAddresses.draft) {
-      emailAddresses.splitDraft()
+    .onChange(of: emailAddresses.draft) { oldDraft, _ in
+      emailAddresses.splitDraft(changedFrom: oldDraft)
     }
   }
 }

@@ -17,30 +17,26 @@ struct OrganizationInviteEmailAddressesTests {
   @Test(arguments: [",", ";", " ", "\n", "\t"])
   func aDelimiterTurnsValidAddressesIntoTagsAndKeepsInvalidFragments(delimiter: String) {
     var addresses = OrganizationInviteEmailAddresses()
-    addresses.draft = ["ada@example.com", "not-an-email", "grace@example.com"].joined(separator: delimiter) + delimiter
-
-    addresses.splitDraft()
+    addresses.type(["ada@example.com", "not-an-email", "grace@example.com"].joined(separator: delimiter) + delimiter)
 
     #expect(addresses.tags == ["ada@example.com", "grace@example.com"])
-    #expect(addresses.draft == "not-an-email")
+    #expect(addresses.draft == "not-an-email ")
     #expect(addresses.submittable == ["ada@example.com", "grace@example.com"])
   }
 
   @Test
   func aRepeatedAddressStaysInTheDraftAndIsNotSubmittedTwice() {
     var addresses = OrganizationInviteEmailAddresses()
-    addresses.draft = "ada@example.com, "
-    addresses.splitDraft()
+    addresses.type("ada@example.com, ")
 
-    addresses.draft = "ada@example.com"
+    addresses.type("ada@example.com")
 
     #expect(addresses.submittable == ["ada@example.com"])
 
-    addresses.draft = "ada@example.com "
-    addresses.splitDraft()
+    addresses.type(" ")
 
     #expect(addresses.tags == ["ada@example.com"])
-    #expect(addresses.draft == "ada@example.com")
+    #expect(addresses.draft == "ada@example.com ")
   }
 
   @Test
@@ -69,13 +65,76 @@ struct OrganizationInviteEmailAddressesTests {
   @Test
   func removingATagRemovesItFromWhatIsSubmitted() {
     var addresses = OrganizationInviteEmailAddresses()
-    addresses.draft = "ada@example.com grace@example.com "
-    addresses.splitDraft()
+    addresses.type("ada@example.com grace@example.com ")
 
     addresses.remove("ada@example.com")
 
     #expect(addresses.tags == ["grace@example.com"])
     #expect(addresses.submittable == ["grace@example.com"])
+  }
+
+  @Test
+  func anInvalidFragmentStaysApartFromTheAddressTypedAfterIt() {
+    var addresses = OrganizationInviteEmailAddresses()
+
+    addresses.type("sales,ada@example.com")
+
+    #expect(addresses.tags.isEmpty)
+    #expect(addresses.draft == "sales ada@example.com")
+    #expect(addresses.submittable == ["ada@example.com"])
+
+    addresses.type(",")
+
+    #expect(addresses.tags == ["ada@example.com"])
+    #expect(addresses.draft == "sales ")
+    #expect(addresses.submittable == ["ada@example.com"])
+  }
+
+  @Test
+  func anAddressIsNotTaggedWhileItIsStillBeingTyped() {
+    var addresses = OrganizationInviteEmailAddresses()
+    addresses.type("sales, foo, ")
+
+    for character in "ada@example.com" {
+      addresses.type(String(character))
+      #expect(addresses.tags.isEmpty)
+    }
+
+    #expect(addresses.draft == "sales foo ada@example.com")
+    #expect(addresses.submittable == ["ada@example.com"])
+  }
+
+  @Test
+  func committingTagsTheAddressAfterAnInvalidFragment() {
+    var addresses = OrganizationInviteEmailAddresses()
+    addresses.type("sales ada@example.com")
+
+    addresses.commitDraft()
+
+    #expect(addresses.tags == ["ada@example.com"])
+    #expect(addresses.draft == "sales ")
+  }
+
+  @Test
+  func pastingAddressesTagsEveryValidOne() {
+    var addresses = OrganizationInviteEmailAddresses()
+    addresses.type("sales,")
+
+    addresses.paste("ada@example.com grace@example.com")
+
+    #expect(addresses.tags == ["ada@example.com", "grace@example.com"])
+    #expect(addresses.draft == "sales ")
+  }
+
+  @Test
+  func insertingPartOfAnAddressAtOnceDoesNotFinishIt() {
+    var addresses = OrganizationInviteEmailAddresses()
+    addresses.type("ada@")
+
+    addresses.paste("example")
+
+    #expect(addresses.tags.isEmpty)
+    #expect(addresses.draft == "ada@example")
   }
 
   @Test
@@ -117,9 +176,7 @@ struct OrganizationInviteEmailAddressesTests {
 
   private func typedAddresses() -> OrganizationInviteEmailAddresses {
     var addresses = OrganizationInviteEmailAddresses()
-    addresses.draft = "ada@example.com,"
-    addresses.splitDraft()
-    addresses.draft = "grace@example.com"
+    addresses.type("ada@example.com,grace@example.com")
     return addresses
   }
 
@@ -127,6 +184,22 @@ struct OrganizationInviteEmailAddressesTests {
     var organization = Organization.mock
     organization.id = org
     return OrganizationScope(userID: user, organization: organization, access: access)
+  }
+}
+
+extension OrganizationInviteEmailAddresses {
+  fileprivate mutating func type(_ text: String) {
+    for character in text {
+      let oldDraft = draft
+      draft.append(character)
+      splitDraft(changedFrom: oldDraft)
+    }
+  }
+
+  fileprivate mutating func paste(_ text: String) {
+    let oldDraft = draft
+    draft += text
+    splitDraft(changedFrom: oldDraft)
   }
 }
 
