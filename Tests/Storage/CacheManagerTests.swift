@@ -124,16 +124,17 @@ struct CacheManagerTests {
     #expect(keychain.backgroundWrites.count == 2)
   }
 
-  @Test
-  func aFailedWriteIsRetriedWithTheSameEnvironment() async throws {
+  @Test(arguments: [false, true])
+  func aFailedWriteIsRetriedWithTheSameEnvironment(writesOnCallingThread: Bool) async throws {
     let keychain = FailableIdentityKeychain()
-    let writes = KeychainWriteQueue()
+    let writes = KeychainWriteQueue(callingThreadWrites: writesOnCallingThread ? [.set, .delete] : [])
     let cacheManager = CacheManager(coordinator: MockCacheCoordinator(), keychain: keychain, writes: writes)
 
     keychain.failsWrites = true
     cacheManager.saveEnvironment(.mock)
-    await writes.waitForPendingWrites()
-    await Task.yield()
+    if !writesOnCallingThread {
+      await writes.waitForPendingWrites()
+    }
     keychain.failsWrites = false
     cacheManager.saveEnvironment(.mock)
     await writes.waitForPendingWrites()

@@ -72,7 +72,7 @@ extension ClerkIdentityController {
   }
 
   @discardableResult
-  func updateSessionToken(_ token: TokenResource, for request: SessionTokenRequest) -> TokenResource? {
+  func updateSessionToken(_ token: TokenResource, for request: SessionTokenRequest, forced: Bool = false) -> TokenResource? {
     guard let session = currentSession(for: request), tokenMatchesSession(token, session: session),
           let clerk, var client = clerk.client,
           let index = client.sessions.firstIndex(where: { $0.id == session.id })
@@ -83,11 +83,12 @@ extension ClerkIdentityController {
       invalidatedSessionTokens.remove(session.id)
     }
     let didChange = freshest != session.lastActiveToken
+    client.sessions[index].lastActiveToken = freshest
+    let forcedSave = forced && (wasReusable || freshest == token)
+    if forcedSave || (didChange && persistsRefreshedToken(freshest, in: session, wasReusable: wasReusable)) {
+      cacheClientWithoutIdentityChange(client)
+    }
     if didChange {
-      client.sessions[index].lastActiveToken = freshest
-      if persistsRefreshedToken(freshest, replacing: session.lastActiveToken, wasReusable: wasReusable) {
-        cacheClientWithoutIdentityChange(client)
-      }
       clerk.setClientFromIdentityController(client)
     }
     if didChange || (!wasReusable && freshest == token) {
@@ -102,8 +103,8 @@ extension ClerkIdentityController {
     }
   }
 
-  private func persistsRefreshedToken(_ token: TokenResource, replacing previous: TokenResource?, wasReusable: Bool) -> Bool {
-    guard let previous, wasReusable,
+  private func persistsRefreshedToken(_ token: TokenResource, in session: Session, wasReusable: Bool) -> Bool {
+    guard let previous = session.lastActiveToken, tokenMatchesSession(previous, session: session), wasReusable,
           clerk?.dependencies.cacheWrites.callingThreadWrites.contains(.set) == true
     else { return true }
     return SessionAuthorization.tokenChangesAuthorization(from: previous, to: token)

@@ -14,7 +14,7 @@ final class DependencyContainer: Dependencies {
     let cacheKeychain: CacheKeychain
   }
 
-  enum CacheKeychain {
+  private enum CacheKeychain {
     case dataProtection
     case dataProtectionMigratingFromFileBased
     case fileBased

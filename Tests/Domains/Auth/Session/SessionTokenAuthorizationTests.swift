@@ -398,7 +398,7 @@ struct SessionTokenAuthorizationTests {
   func whereCacheWritesBlockTheCallerOnlyRefreshesThatChangeAuthorizationAreSaved(changesAuthorization: Bool) async throws {
     let now = Int(Date.now.timeIntervalSince1970)
     var session = Session.mock
-    let saved = try token(issuedAt: now - 60)
+    let saved = try token(issuedAt: now - 3570)
     session.lastActiveToken = saved
     let refreshed = try token(issuedAt: now, allowed: changesAuthorization)
     let clerk = try await configure(
@@ -407,11 +407,91 @@ struct SessionTokenAuthorizationTests {
       cacheWrites: KeychainWriteQueue(callingThreadWrites: [.set, .delete])
     )
 
-    #expect(try await clerk.auth.getToken(.init(skipCache: true)) == refreshed.jwt)
+    #expect(try await clerk.auth.getToken(.init(expirationBuffer: 60)) == refreshed.jwt)
 
     #expect(clerk.session?.lastActiveToken == refreshed)
     let cachedToken = try clerk.dependencies.identityStore.load()?.client?.currentSession?.lastActiveToken
     #expect(cachedToken == (changesAuthorization ? refreshed : saved))
+  }
+
+  @Test
+  func whereCacheWritesBlockTheCallerAForcedRefreshIsSaved() async throws {
+    let now = Int(Date.now.timeIntervalSince1970)
+    var session = Session.mock
+    session.lastActiveToken = try token(issuedAt: now - 60)
+    let refreshed = try token(issuedAt: now)
+    let clerk = try await configure(
+      session: session,
+      response: refreshed,
+      cacheWrites: KeychainWriteQueue(callingThreadWrites: [.set, .delete])
+    )
+
+    #expect(try await clerk.auth.getToken(.init(skipCache: true)) == refreshed.jwt)
+
+    #expect(try clerk.dependencies.identityStore.load()?.client?.currentSession?.lastActiveToken == refreshed)
+  }
+
+  @Test
+  func whereCacheWritesBlockTheCallerAForcedRefreshIsSavedEvenWhenANewerTokenIsAlreadyInMemory() async throws {
+    let now = Int(Date.now.timeIntervalSince1970)
+    var session = Session.mock
+    let saved = try token(issuedAt: now - 60)
+    session.lastActiveToken = saved
+    let forcedResponse = try token(issuedAt: now - 30)
+    let newer = try token(issuedAt: now)
+    let clerk = try await configure(
+      session: session,
+      response: forcedResponse,
+      cacheWrites: KeychainWriteQueue(callingThreadWrites: [.set, .delete])
+    )
+    let controller = clerk.identityController
+    controller.updateSessionToken(newer, for: controller.makeSessionTokenRequest(for: session))
+    #expect(try clerk.dependencies.identityStore.load()?.client?.currentSession?.lastActiveToken == saved)
+
+    #expect(try await clerk.auth.getToken(.init(skipCache: true)) == newer.jwt)
+
+    #expect(try clerk.dependencies.identityStore.load()?.client?.currentSession?.lastActiveToken == newer)
+  }
+
+  @Test
+  func whereCacheWritesBlockTheCallerAForcedRefreshDoesNotSaveAnInvalidatedTokenInMemory() async throws {
+    let now = Int(Date.now.timeIntervalSince1970)
+    var session = Session.mock
+    let saved = try token(issuedAt: now - 60)
+    session.lastActiveToken = saved
+    let forcedResponse = try token(issuedAt: now - 30)
+    let newer = try token(issuedAt: now)
+    let clerk = try await configure(
+      session: session,
+      response: forcedResponse,
+      cacheWrites: KeychainWriteQueue(callingThreadWrites: [.set, .delete])
+    )
+    let controller = clerk.identityController
+    controller.updateSessionToken(newer, for: controller.makeSessionTokenRequest(for: session))
+    controller.invalidateSessionTokens(sessionId: session.id)
+
+    _ = try await clerk.auth.getToken(.init(skipCache: true))
+
+    #expect(try clerk.dependencies.identityStore.load()?.client?.currentSession?.lastActiveToken == saved)
+  }
+
+  @Test(arguments: [false, true])
+  func whereCacheWritesBlockTheCallerARefreshReplacingAnotherSessionsTokenIsSaved(malformed: Bool) async throws {
+    let now = Int(Date.now.timeIntervalSince1970)
+    var session = Session.mock
+    session.lastActiveToken = malformed
+      ? TokenResource(jwt: "not-a-jwt")
+      : try token(organizationId: "org_other", issuedAt: now - 60)
+    let refreshed = try TokenResource(jwt: testJWT(claims: ["sid": session.id, "iat": now, "exp": now + 3600]))
+    let clerk = try await configure(
+      session: session,
+      response: refreshed,
+      cacheWrites: KeychainWriteQueue(callingThreadWrites: [.set, .delete])
+    )
+
+    #expect(try await clerk.auth.getToken() == refreshed.jwt)
+
+    #expect(try clerk.dependencies.identityStore.load()?.client?.currentSession?.lastActiveToken == refreshed)
   }
 
   @Test
@@ -436,11 +516,11 @@ struct SessionTokenAuthorizationTests {
   func whereCacheWritesRunInTheBackgroundEveryRefreshIsSaved() async throws {
     let now = Int(Date.now.timeIntervalSince1970)
     var session = Session.mock
-    session.lastActiveToken = try token(issuedAt: now - 60)
+    session.lastActiveToken = try token(issuedAt: now - 3570)
     let refreshed = try token(issuedAt: now)
     let clerk = try await configure(session: session, response: refreshed)
 
-    #expect(try await clerk.auth.getToken(.init(skipCache: true)) == refreshed.jwt)
+    #expect(try await clerk.auth.getToken(.init(expirationBuffer: 60)) == refreshed.jwt)
     await clerk.waitForCacheWrites()
 
     #expect(try clerk.dependencies.identityStore.load()?.client?.currentSession?.lastActiveToken == refreshed)

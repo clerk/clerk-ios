@@ -6,6 +6,7 @@
 //
 
 import Foundation
+import os
 
 protocol CacheCoordinator: AnyObject, Sendable {
   /// Sets the environment if the current environment is empty.
@@ -18,7 +19,7 @@ final class CacheManager {
   private let keychain: any KeychainStorage
   private let writes: KeychainWriteQueue
   private var isShutdown = false
-  private var storedEnvironment: Clerk.Environment?
+  private let storedEnvironment = OSAllocatedUnfairLock<Clerk.Environment?>(initialState: nil)
 
   init(coordinator: any CacheCoordinator, keychain: any KeychainStorage, writes: KeychainWriteQueue) {
     self.coordinator = coordinator
@@ -32,7 +33,7 @@ final class CacheManager {
         return
       }
       let environment = try JSONDecoder.clerkDecoder.decode(Clerk.Environment.self, from: data)
-      storedEnvironment = environment
+      storedEnvironment.withLock { $0 = environment }
       coordinator?.setEnvironmentIfNeeded(environment)
     } catch {
       ClerkLogger.logError(
@@ -43,10 +44,16 @@ final class CacheManager {
   }
 
   func saveEnvironment(_ environment: Clerk.Environment) {
-    guard !isShutdown, environment != storedEnvironment else { return }
-    storedEnvironment = environment
+    guard !isShutdown else { return }
+    let isStored = storedEnvironment.withLock { stored in
+      guard stored != environment else { return true }
+      stored = environment
+      return false
+    }
+    guard !isStored else { return }
     let keychain = keychain
-    writes.enqueue(.cachedEnvironment, .set) { [weak self] in
+    let storedEnvironment = storedEnvironment
+    writes.enqueue(.cachedEnvironment, .set) {
       do {
         try keychain.set(
           JSONEncoder.clerkEncoder.encode(environment),
@@ -57,14 +64,12 @@ final class CacheManager {
           error,
           message: "Failed to save environment to keychain. This is non-critical but may affect offline functionality."
         )
-        Task { @MainActor in self?.forgetStoredEnvironment(environment) }
+        storedEnvironment.withLock { stored in
+          if stored == environment {
+            stored = nil
+          }
+        }
       }
-    }
-  }
-
-  private func forgetStoredEnvironment(_ environment: Clerk.Environment) {
-    if storedEnvironment == environment {
-      storedEnvironment = nil
     }
   }
 
@@ -82,7 +87,7 @@ extension CacheManager: ClerkInternalStateChangeObserver {
         saveEnvironment(environment)
       }
     case .localStorageDidClear:
-      storedEnvironment = nil
+      storedEnvironment.withLock { $0 = nil }
     case .clientDidChange, .deviceTokenDidChange, .identityDidChange, .applicationDidEnterForeground:
       break
     }
