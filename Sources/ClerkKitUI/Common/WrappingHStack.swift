@@ -54,7 +54,10 @@ struct WrappingHStack: Layout {
     var currentRowWidth: CGFloat = 0
 
     for subview in subviews {
-      let subviewSize = subview.sizeThatFits(.unspecified)
+      var subviewSize = subview.sizeThatFits(.unspecified)
+      if subviewSize.width > availableWidth {
+        subviewSize = subview.sizeThatFits(ProposedViewSize(width: availableWidth, height: nil))
+      }
       let subviewWidth = subviewSize.width
       let requiredWidth = currentRowWidth + (currentRow.isEmpty ? 0 : spacing) + subviewWidth
 
