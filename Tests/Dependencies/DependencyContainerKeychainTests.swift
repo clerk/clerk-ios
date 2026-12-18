@@ -24,7 +24,7 @@ struct DependencyContainerKeychainTests {
 
   @Test
   @MainActor
-  func cacheWritesStayOnTheCallingThreadOnlyOnMacOS() throws {
+  func cacheWritesToTheFileBasedKeychainStayOnTheCallingThread() throws {
     let container = try DependencyContainer(
       publishableKey: testPublishableKey,
       options: .init(keychainConfig: .init(service: "service")),
@@ -32,9 +32,26 @@ struct DependencyContainerKeychainTests {
     )
 
     #if os(macOS)
-    #expect(container.cacheWrites.writesOnCallingThread)
+    #expect(container.cacheWrites.callingThreadWrites == [.set, .delete])
     #else
-    #expect(!container.cacheWrites.writesOnCallingThread)
+    #expect(container.cacheWrites.callingThreadWrites.isEmpty)
+    #endif
+  }
+
+  @Test
+  @MainActor
+  func cacheSetsRunInTheBackgroundWhenTheCachesAreInTheDataProtectionKeychain() throws {
+    let container = try DependencyContainer(
+      publishableKey: testPublishableKey,
+      options: .init(keychainConfig: .init(service: "service", accessGroup: "group.example")),
+      runtimeScope: ClerkRuntimeScope(),
+      ownerIdentifierProvider: { "com.example.app" }
+    )
+
+    #if os(macOS)
+    #expect(container.cacheWrites.callingThreadWrites == [.delete])
+    #else
+    #expect(container.cacheWrites.callingThreadWrites.isEmpty)
     #endif
   }
 
@@ -96,6 +113,7 @@ struct DependencyContainerKeychainTests {
     let primary = try #require(privateStorage.primary as? SystemKeychain)
     #expect(!primary.useDataProtectionKeychain)
     #expect(privateStorage.fallbacks.count == 1)
+    #expect(container.cacheWrites.callingThreadWrites == [.set, .delete])
   }
   #endif
 

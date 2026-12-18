@@ -9,8 +9,15 @@ final class DependencyContainer: Dependencies {
   private struct KeychainStorages {
     let shared: any KeychainStorage
     let appLocal: any KeychainStorage
-    let identityStore: ClerkIdentityStore
+    let identity: any KeychainStorage
     let identityIsInAccessGroup: Bool
+    let cacheKeychain: CacheKeychain
+  }
+
+  enum CacheKeychain {
+    case dataProtection
+    case dataProtectionMigratingFromFileBased
+    case fileBased
   }
 
   // MARK: - Core Dependencies
@@ -104,18 +111,21 @@ final class DependencyContainer: Dependencies {
     networkingPipeline = .clerkDefault(runtimeScope: runtimeScope)
       .appendingRequestMiddleware(options.middleware.request)
       .appendingResponseMiddleware(options.middleware.response)
-    let cacheWrites = Self.makeCacheWrites()
-    self.cacheWrites = cacheWrites
     let keychainStorages = Self.makeKeychainStorages(
       options: options,
-      cacheWrites: cacheWrites,
       ownerIdentifier: ownerIdentifierProvider()?.trimmingCharacters(in: .whitespacesAndNewlines),
       probesAccessGroup: probesAccessGroup,
       keychainStorageOverride: keychainStorageOverride
     )
+    let cacheWrites = Self.makeCacheWrites(cacheKeychain: keychainStorages.cacheKeychain)
+    self.cacheWrites = cacheWrites
     keychain = keychainStorages.shared
     appLocalKeychain = keychainStorages.appLocal
-    identityStore = keychainStorages.identityStore
+    identityStore = ClerkIdentityStore(
+      keychain: keychainStorages.identity,
+      clientKeychain: keychainStorages.appLocal,
+      cacheWrites: cacheWrites
+    )
     identityIsInAccessGroup = keychainStorages.identityIsInAccessGroup
     biometricCredentialKeyManager = BiometricCredentialKeyManager()
     biometricCredentialStore = BiometricCredentialLocalStore(keychain: appLocalKeychain)
@@ -142,14 +152,17 @@ final class DependencyContainer: Dependencies {
     )
   }
 
-  private static func makeCacheWrites() -> KeychainWriteQueue {
-    #if os(macOS)
-    // The caches use the file-based macOS keychain, which deadlocks when two threads call it at
-    // once. The host app may call it from the main thread, so Clerk's writes stay there too.
-    KeychainWriteQueue(writesOnCallingThread: true)
-    #else
-    KeychainWriteQueue()
-    #endif
+  /// The file-based macOS keychain deadlocks when two threads call it at once. The host app may
+  /// call it from the main thread, so Clerk's writes to it stay there too.
+  private static func makeCacheWrites(cacheKeychain: CacheKeychain) -> KeychainWriteQueue {
+    switch cacheKeychain {
+    case .dataProtection:
+      KeychainWriteQueue()
+    case .dataProtectionMigratingFromFileBased:
+      KeychainWriteQueue(callingThreadWrites: [.delete])
+    case .fileBased:
+      KeychainWriteQueue(callingThreadWrites: [.set, .delete])
+    }
   }
 
   private static func makeKeychainStorage(config: Clerk.Options.KeychainConfig) -> any KeychainStorage {
@@ -158,7 +171,6 @@ final class DependencyContainer: Dependencies {
 
   private static func makeKeychainStorages(
     options: Clerk.Options,
-    cacheWrites: KeychainWriteQueue,
     ownerIdentifier: String?,
     probesAccessGroup: Bool,
     keychainStorageOverride: (any KeychainStorage)?
@@ -167,8 +179,9 @@ final class DependencyContainer: Dependencies {
       return KeychainStorages(
         shared: keychainStorageOverride,
         appLocal: keychainStorageOverride,
-        identityStore: ClerkIdentityStore(keychain: keychainStorageOverride, cacheWrites: cacheWrites),
-        identityIsInAccessGroup: false
+        identity: keychainStorageOverride,
+        identityIsInAccessGroup: false,
+        cacheKeychain: platformDefaultCacheKeychain
       )
     }
 
@@ -178,8 +191,9 @@ final class DependencyContainer: Dependencies {
       return KeychainStorages(
         shared: configured,
         appLocal: configured,
-        identityStore: ClerkIdentityStore(keychain: configured, cacheWrites: cacheWrites),
-        identityIsInAccessGroup: false
+        identity: configured,
+        identityIsInAccessGroup: false,
+        cacheKeychain: platformDefaultCacheKeychain
       )
     }
 
@@ -194,14 +208,20 @@ final class DependencyContainer: Dependencies {
     )
     return KeychainStorages(
       shared: configured,
-      appLocal: appLocal,
-      identityStore: ClerkIdentityStore(
-        keychain: isInGroup ? configured : allGroups,
-        clientKeychain: appLocal,
-        cacheWrites: cacheWrites
-      ),
-      identityIsInAccessGroup: isInGroup
+      appLocal: appLocal.storage,
+      identity: isInGroup ? configured : allGroups,
+      identityIsInAccessGroup: isInGroup,
+      cacheKeychain: appLocal.cacheKeychain
     )
+  }
+
+  /// On macOS, `SecItem` calls use the file-based keychain unless they ask for the data protection keychain.
+  private static var platformDefaultCacheKeychain: CacheKeychain {
+    #if os(macOS)
+    .fileBased
+    #else
+    .dataProtection
+    #endif
   }
 
   private static func canAccessAccessGroup(_ keychain: any KeychainStorage) -> Bool {
@@ -256,19 +276,23 @@ final class DependencyContainer: Dependencies {
     service: String,
     previousStorage: any KeychainStorage,
     canUseDataProtectionKeychain: Bool
-  ) -> MigratingKeychainStorage {
+  ) -> (storage: MigratingKeychainStorage, cacheKeychain: CacheKeychain) {
     let legacyKeychain = SystemKeychain(service: service, accessGroup: nil)
 
     #if os(macOS)
     if canUseDataProtectionKeychain {
-      return MigratingKeychainStorage(
+      let storage = MigratingKeychainStorage(
         primary: SystemKeychain(service: service, accessGroup: nil, useDataProtectionKeychain: true),
         fallbacks: [legacyKeychain, previousStorage]
       )
+      return (storage, .dataProtectionMigratingFromFileBased)
     }
     #endif
 
-    return MigratingKeychainStorage(primary: legacyKeychain, fallbacks: [previousStorage])
+    return (
+      MigratingKeychainStorage(primary: legacyKeychain, fallbacks: [previousStorage]),
+      platformDefaultCacheKeychain
+    )
   }
 
   static var mobileHeaderValue: String {

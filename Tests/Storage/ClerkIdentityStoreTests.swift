@@ -11,6 +11,23 @@ struct ClerkIdentityStoreTests {
   }
 
   @Test
+  @MainActor
+  func cachingNoClientIsADelete() async {
+    let clientKeychain = ThreadRecordingKeychain()
+    let writes = KeychainWriteQueue(callingThreadWrites: [.delete])
+    let store = ClerkIdentityStore(keychain: keychain, clientKeychain: clientKeychain, cacheWrites: writes)
+    let key = ClerkKeychainKey.cachedClient.rawValue
+
+    store.cacheClient(.mock, serverDate: nil, for: "token")
+    await writes.waitForPendingWrites()
+    store.cacheClient(nil, serverDate: nil, for: "token")
+    store.cacheClient(.mock, serverDate: nil, for: nil)
+
+    #expect(clientKeychain.backgroundWrites == [key])
+    #expect(clientKeychain.mainThreadWrites == [key, key])
+  }
+
+  @Test
   func savesAndLoadsTheTokenWithItsClient() throws {
     try store.save(ClerkIdentitySnapshot(state: .present, deviceToken: "token", client: .mock, serverDate: Date(timeIntervalSince1970: 100)))
 

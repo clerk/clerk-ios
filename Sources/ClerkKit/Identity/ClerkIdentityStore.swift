@@ -81,7 +81,8 @@ struct ClerkIdentityStore {
 
   func cacheClient(_ client: Client?, serverDate: Date?, for token: String?) {
     let clientKeychain = clientKeychain
-    cacheWrites.enqueue(.cachedClient) {
+    let kind: KeychainWriteQueue.WriteKind = client != nil && token != nil ? .set : .delete
+    cacheWrites.enqueue(.cachedClient, kind) {
       Self.cacheClient(client, serverDate: serverDate, for: token, in: clientKeychain)
     }
   }

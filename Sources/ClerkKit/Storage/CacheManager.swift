@@ -18,6 +18,7 @@ final class CacheManager {
   private let keychain: any KeychainStorage
   private let writes: KeychainWriteQueue
   private var isShutdown = false
+  private var storedEnvironment: Clerk.Environment?
 
   init(coordinator: any CacheCoordinator, keychain: any KeychainStorage, writes: KeychainWriteQueue) {
     self.coordinator = coordinator
@@ -31,6 +32,7 @@ final class CacheManager {
         return
       }
       let environment = try JSONDecoder.clerkDecoder.decode(Clerk.Environment.self, from: data)
+      storedEnvironment = environment
       coordinator?.setEnvironmentIfNeeded(environment)
     } catch {
       ClerkLogger.logError(
@@ -41,9 +43,10 @@ final class CacheManager {
   }
 
   func saveEnvironment(_ environment: Clerk.Environment) {
-    guard !isShutdown else { return }
+    guard !isShutdown, environment != storedEnvironment else { return }
+    storedEnvironment = environment
     let keychain = keychain
-    writes.enqueue(.cachedEnvironment) {
+    writes.enqueue(.cachedEnvironment, .set) { [weak self] in
       do {
         try keychain.set(
           JSONEncoder.clerkEncoder.encode(environment),
@@ -54,7 +57,14 @@ final class CacheManager {
           error,
           message: "Failed to save environment to keychain. This is non-critical but may affect offline functionality."
         )
+        Task { @MainActor in self?.forgetStoredEnvironment(environment) }
       }
+    }
+  }
+
+  private func forgetStoredEnvironment(_ environment: Clerk.Environment) {
+    if storedEnvironment == environment {
+      storedEnvironment = nil
     }
   }
 
@@ -66,7 +76,15 @@ final class CacheManager {
 
 extension CacheManager: ClerkInternalStateChangeObserver {
   func handle(_ change: ClerkInternalStateChange, from clerk: Clerk) throws {
-    guard case .environmentDidChange = change, let environment = clerk.environment else { return }
-    saveEnvironment(environment)
+    switch change {
+    case .environmentDidChange:
+      if let environment = clerk.environment {
+        saveEnvironment(environment)
+      }
+    case .localStorageDidClear:
+      storedEnvironment = nil
+    case .clientDidChange, .deviceTokenDidChange, .identityDidChange, .applicationDidEnterForeground:
+      break
+    }
   }
 }

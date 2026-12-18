@@ -85,7 +85,10 @@ extension ClerkIdentityController {
     let didChange = freshest != session.lastActiveToken
     if didChange {
       client.sessions[index].lastActiveToken = freshest
-      applyClientWithoutIdentityChange(client)
+      if persistsRefreshedToken(freshest, replacing: session.lastActiveToken, wasReusable: wasReusable) {
+        cacheClientWithoutIdentityChange(client)
+      }
+      clerk.setClientFromIdentityController(client)
     }
     if didChange || (!wasReusable && freshest == token) {
       clerk.auth.send(.tokenRefreshed(token: freshest.jwt))
@@ -93,11 +96,17 @@ extension ClerkIdentityController {
     return freshest
   }
 
-  private func applyClientWithoutIdentityChange(_ client: Client) {
+  private func cacheClientWithoutIdentityChange(_ client: Client) {
     if let store = clerk?.dependencies.identityStore, let currentDeviceToken {
       store.cacheClient(client, serverDate: lastServerDate, for: currentDeviceToken)
     }
-    clerk?.setClientFromIdentityController(client)
+  }
+
+  private func persistsRefreshedToken(_ token: TokenResource, replacing previous: TokenResource?, wasReusable: Bool) -> Bool {
+    guard let previous, wasReusable,
+          clerk?.dependencies.cacheWrites.callingThreadWrites.contains(.set) == true
+    else { return true }
+    return SessionAuthorization.tokenChangesAuthorization(from: previous, to: token)
   }
 
   private func tokenMatchesSession(_ token: TokenResource, session: Session) -> Bool {

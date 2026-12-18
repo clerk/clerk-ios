@@ -297,6 +297,24 @@ enum SessionAuthorization {
       == TokenFreshness.normalizedOrganizationId(organizationId)
   }
 
+  /// Whether `incoming` would answer an authorization check differently from `previous`. A
+  /// factor's verification age only goes down when the factor is verified again.
+  static func tokenChangesAuthorization(from previous: TokenResource, to incoming: TokenResource) -> Bool {
+    if previous.featuresClaim != incoming.featuresClaim || previous.plansClaim != incoming.plansClaim {
+      return true
+    }
+    switch (previous.factorVerificationAgeClaim, incoming.factorVerificationAgeClaim) {
+    case (nil, nil):
+      return false
+    case (let previousAges?, let incomingAges?):
+      return zip(previousAges, incomingAges).contains { previousAge, incomingAge in
+        incomingAge >= 0 && (previousAge == -1 || incomingAge < previousAge)
+      }
+    default:
+      return true
+    }
+  }
+
   private static func agedFactorVerificationAge(
     for token: TokenResource?,
     snapshot: [Int]?,

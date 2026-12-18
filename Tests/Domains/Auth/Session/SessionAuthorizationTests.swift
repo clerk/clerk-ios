@@ -26,6 +26,39 @@ struct SessionAuthorizationTests {
     )
   }
 
+  @Test(arguments: [
+    (previous: [30, -1], incoming: [31, -1], changes: false),
+    (previous: [30, 5], incoming: [30, 6], changes: false),
+    (previous: [30, -1], incoming: [0, -1], changes: true),
+    (previous: [30, 5], incoming: [31, 0], changes: true),
+    (previous: [30, -1], incoming: [30, 0], changes: true),
+  ])
+  func onlyAFreshlyVerifiedFactorChangesAuthorization(previous: [Int], incoming: [Int], changes: Bool) throws {
+    #expect(
+      try SessionAuthorization.tokenChangesAuthorization(
+        from: token(fva: previous),
+        to: token(fva: incoming, issuedAt: 1060)
+      ) == changes
+    )
+  }
+
+  @Test
+  func changedFeaturesOrPlansChangeAuthorization() throws {
+    let previous = try token(fva: [0, -1])
+
+    #expect(try SessionAuthorization.tokenChangesAuthorization(from: previous, to: token(fva: [0, -1], features: "u:widgets")))
+    #expect(try SessionAuthorization.tokenChangesAuthorization(from: previous, to: token(fva: [0, -1], plans: "u:gold")))
+    #expect(try SessionAuthorization.tokenChangesAuthorization(from: previous, to: token(fva: nil)))
+  }
+
+  private func token(fva: [Int]?, issuedAt: Int = 1000, features: String = "", plans: String = "") throws -> TokenResource {
+    var claims: [String: Any] = ["sid": "sess_1", "iat": issuedAt, "exp": issuedAt + 60, "fea": features, "pla": plans]
+    if let fva {
+      claims["fva"] = fva
+    }
+    return try TokenResource(jwt: testJWT(claims: claims))
+  }
+
   @Test
   func decodesFactorVerificationAge() throws {
     let json = """
