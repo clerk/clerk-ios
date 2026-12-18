@@ -65,7 +65,9 @@ struct OrganizationScopedStoreTests {
     renamed.name = "Renamed"
     renamed.membersCount = 42
 
-    #expect(scope(org: Organization.mock.id) == OrganizationScope(userID: "user_a", organization: renamed, access: [.readMemberships]))
+    let renamedScope = OrganizationScope(userID: "user_a", organization: renamed, access: [.readMemberships])
+    #expect(scope(org: Organization.mock.id) == renamedScope)
+    #expect(scope(org: Organization.mock.id).membership == renamedScope.membership)
   }
 
   @Test

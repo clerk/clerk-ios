@@ -269,7 +269,7 @@ struct OrganizationMembersDataSourceTests {
       let ids = (offset ..< min(offset + 20, 25)).map { "role_\($0)" }
       return ClientResponse(response: rolePage(ids: ids, totalCount: 25), client: nil)
     }
-    let roles = OrganizationRolesDataSource(scope: scope("org_a", access: [.readMemberships]))
+    let roles = OrganizationRolesDataSource(scope: scope("org_a", access: [.readMemberships]).membership)
 
     roles.start()
     await roles.refresh()
@@ -288,12 +288,12 @@ struct OrganizationMembersDataSourceTests {
       return ClientResponse(response: rolePage(ids: ["\(organizationID)_role"], totalCount: 1), client: nil)
     }
     let store = OrganizationScopedStore { OrganizationRolesDataSource(scope: $0) }
-    store.bind(scope("org_a", access: [.manageMemberships]))
-    let first = try #require(store.content(for: scope("org_a", access: [.manageMemberships])))
+    store.bind(scope("org_a", access: [.manageMemberships]).membership)
+    let first = try #require(store.content(for: scope("org_a", access: [.manageMemberships]).membership))
     try await waitUntil { first.isLoading }
 
-    store.bind(scope("org_b", access: [.manageMemberships]))
-    let second = try #require(store.content(for: scope("org_b", access: [.manageMemberships])))
+    store.bind(scope("org_b", access: [.manageMemberships]).membership)
+    let second = try #require(store.content(for: scope("org_b", access: [.manageMemberships]).membership))
     await second.refresh()
     gate.open("rolesA")
     for _ in 0 ..< 100 {
@@ -302,6 +302,27 @@ struct OrganizationMembersDataSourceTests {
 
     #expect(second.roles.map(\.id) == ["org_b_role"])
     #expect(first.roles.isEmpty)
+  }
+
+  @Test
+  func rolesStayLoadedWhenOnlyTheAccessChanges() async throws {
+    let roleLoads = RequestLog()
+    transport.stub(OrganizationAPI.getRoles(organizationId: FakeTransport.anyPathSegment, offset: 0, pageSize: 0)) { _ in
+      roleLoads.record(query: nil, offset: 0)
+      return ClientResponse(response: rolePage(ids: ["role_admin", "role_member"], totalCount: 2), client: nil)
+    }
+    let store = OrganizationScopedStore { OrganizationRolesDataSource(scope: $0) }
+    store.bind(scope("org_a", access: [.readMemberships, .manageMemberships]).membership)
+    let roles = try #require(store.content(for: scope("org_a", access: [.manageMemberships]).membership))
+    await roles.refresh()
+
+    let changedAccess = scope("org_a", access: [.readMemberships, .manageMemberships, .manageMembershipRequests])
+    store.bind(changedAccess.membership)
+
+    #expect(store.content(for: changedAccess.membership) === roles)
+    #expect(!roles.isLoading)
+    #expect(roles.roles.map(\.id) == ["role_admin", "role_member"])
+    #expect(roleLoads.queries.count == 1)
   }
 
   private func makeStore() -> OrganizationScopedStore<OrganizationMembersDataSource> {

@@ -31,11 +31,15 @@ struct OrganizationScope: Equatable {
 
   struct Membership: Equatable {
     let userID: String
-    let organizationID: String
+    let organization: Organization
+
+    static func == (lhs: Self, rhs: Self) -> Bool {
+      lhs.userID == rhs.userID && lhs.organization.id == rhs.organization.id
+    }
   }
 
   var membership: Membership {
-    Membership(userID: userID, organizationID: organization.id)
+    Membership(userID: userID, organization: organization)
   }
 
   static func == (lhs: Self, rhs: Self) -> Bool {

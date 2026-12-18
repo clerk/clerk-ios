@@ -25,15 +25,11 @@ struct OrganizationInviteMembersView: View {
   }
 
   private var roles: OrganizationRolesDataSource? {
-    rolesStore.content(for: scope)
+    rolesStore.content(for: scope?.membership)
   }
 
   private var roleOptions: [RoleResource] {
     roles?.roles ?? []
-  }
-
-  private var loadedRoleKeys: [String]? {
-    isLoadingRoles ? nil : roleOptions.map(\.key)
   }
 
   private var isLoadingRoles: Bool {
@@ -112,22 +108,18 @@ struct OrganizationInviteMembersView: View {
     .onChange(of: emailAddresses.submittable) { _, _ in
       clearErrors()
     }
-    .onChange(of: loadedRoleKeys, initial: true) { _, keys in
-      selectedRoleKey = Self.roleKey(
-        keeping: selectedRoleKey,
-        loadedKeys: keys,
-        defaultKey: clerk.environment?.organizationSettings.domains.defaultRole
-      )
+    .onChange(of: selectedRoleKey) { _, _ in
+      clearErrors()
     }
-    .onChange(of: scope, initial: true) { oldScope, newScope in
-      if oldScope != newScope {
-        error = nil
-      }
-      emailAddresses.clear(ifMembershipChangedFrom: oldScope, to: newScope)
-      if oldScope?.membership != newScope?.membership {
+    .onChange(of: roleOptions.map(\.key), initial: true) { _, keys in
+      if !keys.contains(selectedRoleKey) {
         selectedRoleKey = ""
       }
-      rolesStore.bind(newScope)
+      selectDefaultRoleIfNeeded()
+    }
+    .onChange(of: scope, initial: true) { oldScope, newScope in
+      emailAddresses.clear(ifMembershipChangedFrom: oldScope, to: newScope)
+      rolesStore.bind(newScope?.membership)
     }
     #if os(macOS)
     .frame(minWidth: 420, maxWidth: 520, minHeight: 320)
@@ -192,10 +184,7 @@ struct OrganizationInviteMembersView: View {
         Menu {
           ForEach(roleOptions) { role in
             Button {
-              if role.key != selectedRoleKey {
-                selectedRoleKey = role.key
-                clearErrors()
-              }
+              selectedRoleKey = role.key
             } label: {
               Text(verbatim: role.name)
             }
@@ -273,17 +262,15 @@ struct OrganizationInviteMembersView: View {
     roles?.error = nil
   }
 
-  static func roleKey(keeping selectedKey: String, loadedKeys: [String]?, defaultKey: String?) -> String {
-    guard let loadedKeys else { return selectedKey }
+  private func selectDefaultRoleIfNeeded() {
+    guard selectedRoleKey.isEmpty else { return }
 
-    if loadedKeys.contains(selectedKey) {
-      return selectedKey
-    } else if let defaultKey, loadedKeys.contains(defaultKey) {
-      return defaultKey
-    } else if loadedKeys.count == 1, let onlyKey = loadedKeys.first {
-      return onlyKey
+    let defaultRoleKey = clerk.environment?.organizationSettings.domains.defaultRole
+    if let defaultRoleKey, roleOptions.contains(where: { $0.key == defaultRoleKey }) {
+      selectedRoleKey = defaultRoleKey
+    } else if roleOptions.count == 1, let role = roleOptions.first {
+      selectedRoleKey = role.key
     }
-    return ""
   }
 }
 
