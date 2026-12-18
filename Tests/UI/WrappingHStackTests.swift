@@ -4,12 +4,6 @@
 import SwiftUI
 import Testing
 
-#if os(iOS)
-import UIKit
-#else
-import AppKit
-#endif
-
 @MainActor
 struct WrappingHStackTests {
   @Test
@@ -44,12 +38,13 @@ struct WrappingHStackTests {
   }
 
   private func fittingSize(width: CGFloat, @ViewBuilder content: () -> some View) -> CGSize {
-    let view = WrappingHStack(alignment: .leading).callAsFunction(content)
-    #if os(iOS)
-    return UIHostingController(rootView: view).sizeThatFits(in: CGSize(width: width, height: .greatestFiniteMagnitude))
-    #else
-    return NSHostingController(rootView: view).sizeThatFits(in: CGSize(width: width, height: .greatestFiniteMagnitude))
-    #endif
+    let renderer = ImageRenderer(content: WrappingHStack(alignment: .leading).callAsFunction(content))
+    renderer.proposedSize = ProposedViewSize(width: width, height: nil)
+    var size = CGSize.zero
+    renderer.render { renderedSize, _ in
+      size = renderedSize
+    }
+    return size
   }
 }
 
