@@ -112,9 +112,6 @@ struct OrganizationInviteMembersView: View {
     .onChange(of: emailAddresses.submittable) { _, _ in
       clearErrors()
     }
-    .onChange(of: selectedRoleKey) { _, _ in
-      clearErrors()
-    }
     .onChange(of: loadedRoleKeys, initial: true) { _, keys in
       selectedRoleKey = Self.roleKey(
         keeping: selectedRoleKey,
@@ -122,11 +119,14 @@ struct OrganizationInviteMembersView: View {
         defaultKey: clerk.environment?.organizationSettings.domains.defaultRole
       )
     }
-    .onChange(of: scope?.membership) { _, _ in
-      selectedRoleKey = ""
-    }
     .onChange(of: scope, initial: true) { oldScope, newScope in
+      if oldScope != newScope {
+        error = nil
+      }
       emailAddresses.clear(ifMembershipChangedFrom: oldScope, to: newScope)
+      if oldScope?.membership != newScope?.membership {
+        selectedRoleKey = ""
+      }
       rolesStore.bind(newScope)
     }
     #if os(macOS)
@@ -193,6 +193,7 @@ struct OrganizationInviteMembersView: View {
           ForEach(roleOptions) { role in
             Button {
               selectedRoleKey = role.key
+              clearErrors()
             } label: {
               Text(verbatim: role.name)
             }

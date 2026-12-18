@@ -3,6 +3,7 @@
 @testable import ClerkKitUI
 import Testing
 
+@MainActor
 struct OrganizationInviteRoleKeyTests {
   @Test
   func theChosenRoleIsKeptWhileRolesReload() {
