@@ -29,7 +29,7 @@ struct DependencyContainerKeychainTests {
       publishableKey: testPublishableKey,
       options: .init(keychainConfig: .init(service: "service")),
       runtimeScope: ClerkRuntimeScope(),
-      applicationIdentifierProvider: { nil }
+      applicationIdentifierEntitlementProvider: { nil }
     )
 
     #if os(macOS)
@@ -76,7 +76,8 @@ struct DependencyContainerKeychainTests {
       publishableKey: testPublishableKey,
       options: .init(keychainConfig: .init(service: "service", accessGroup: "group.example")),
       runtimeScope: ClerkRuntimeScope(),
-      ownerIdentifierProvider: { "com.example.app" }
+      ownerIdentifierProvider: { "com.example.app" },
+      applicationIdentifierEntitlementProvider: { nil }
     )
 
     #expect(container.identityIsInAccessGroup)
@@ -107,7 +108,7 @@ struct DependencyContainerKeychainTests {
       runtimeScope: ClerkRuntimeScope(),
       probesAccessGroupOverride: true,
       ownerIdentifierProvider: { "com.example.app" },
-      applicationIdentifierProvider: { nil }
+      applicationIdentifierEntitlementProvider: { nil }
     )
 
     #expect(!container.identityIsInAccessGroup)
@@ -127,7 +128,7 @@ struct DependencyContainerKeychainTests {
       publishableKey: testPublishableKey,
       options: .init(keychainConfig: .init(service: "service")),
       runtimeScope: ClerkRuntimeScope(),
-      applicationIdentifierProvider: { "TEAM.com.example.app" }
+      applicationIdentifierEntitlementProvider: { "TEAM.com.example.app" }
     )
 
     let identity = try #require(container.identityStore.keychain as? SystemKeychain)
@@ -153,7 +154,7 @@ struct DependencyContainerKeychainTests {
       publishableKey: testPublishableKey,
       options: .init(keychainConfig: .init(service: "service")),
       runtimeScope: ClerkRuntimeScope(),
-      applicationIdentifierProvider: { nil }
+      applicationIdentifierEntitlementProvider: { nil }
     )
 
     let privateStorage = try #require(container.appLocalKeychain as? SystemKeychain)
@@ -170,7 +171,7 @@ struct DependencyContainerKeychainTests {
       runtimeScope: ClerkRuntimeScope(),
       probesAccessGroupOverride: true,
       ownerIdentifierProvider: { "com.example.app" },
-      applicationIdentifierProvider: { "TEAM.com.example.app" }
+      applicationIdentifierEntitlementProvider: { "TEAM.com.example.app" }
     )
 
     #expect(!container.identityIsInAccessGroup)
@@ -179,32 +180,35 @@ struct DependencyContainerKeychainTests {
     #expect(primary.service == "com.example.app.clerk.app")
     #expect(primary.accessGroup == "TEAM.com.example.app")
     #expect(primary.useDataProtectionKeychain)
-    let fallbacks = try privateStorage.fallbacks.map { try #require($0 as? SystemKeychain) }
-    #expect(fallbacks.map(\.service) == ["com.example.app.clerk.app", "service"])
-    #expect(fallbacks.allSatisfy { !$0.useDataProtectionKeychain })
     #expect(container.cacheWrites.callingThreadWrites == [.delete])
   }
 
-  @Test
+  @Test(arguments: [false, true])
   @MainActor
-  func anAppThatReachesItsGroupKeepsPrivateStateInItsDefaultGroup() throws {
+  func withAnApplicationIdentifierPrivateStateNamesItsGroupAndReadsEveryEarlierPlace(probesAccessGroup: Bool) throws {
     let container = try DependencyContainer(
       publishableKey: testPublishableKey,
       options: .init(keychainConfig: .init(service: "service", accessGroup: "group.example")),
       runtimeScope: ClerkRuntimeScope(),
+      probesAccessGroupOverride: probesAccessGroup,
       ownerIdentifierProvider: { "com.example.app" },
-      applicationIdentifierProvider: { "TEAM.com.example.app" }
+      applicationIdentifierEntitlementProvider: { "TEAM.com.example.app" }
     )
 
     let privateStorage = try #require(container.appLocalKeychain as? MigratingKeychainStorage)
     let primary = try #require(privateStorage.primary as? SystemKeychain)
-    #expect(primary.accessGroup == nil)
+    #expect(primary.service == "com.example.app.clerk.app")
+    #expect(primary.accessGroup == "TEAM.com.example.app")
     #expect(primary.useDataProtectionKeychain)
+    let fallbacks = try privateStorage.fallbacks.map { try #require($0 as? SystemKeychain) }
+    #expect(fallbacks.map(\.service) == ["com.example.app.clerk.app", "service", "com.example.app.clerk.app", "service"])
+    #expect(fallbacks.map(\.accessGroup) == [nil, "TEAM.com.example.app", nil, nil])
+    #expect(fallbacks.map(\.useDataProtectionKeychain) == [true, true, false, false])
   }
 
   @Test
-  func theTestRunnerHasNoApplicationIdentifier() {
-    #expect(DependencyContainer.applicationIdentifier == nil)
+  func anAppRefusedTheDataProtectionKeychainCannotUseItsGroup() {
+    #expect(!DependencyContainer.canUseDataProtectionKeychain(accessGroup: "TEAM.com.example.app"))
   }
   #endif
 

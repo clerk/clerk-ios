@@ -61,7 +61,7 @@ final class DependencyContainer: Dependencies {
     probesAccessGroupOverride: Bool? = nil,
     keychainStorageOverride: (any KeychainStorage)? = nil,
     ownerIdentifierProvider: () -> String? = { Bundle.main.bundleIdentifier },
-    applicationIdentifierProvider: () -> String? = { DependencyContainer.applicationIdentifier }
+    applicationIdentifierEntitlementProvider: () -> String? = { DependencyContainer.applicationIdentifierEntitlement }
   ) throws {
     let configurationManager = ConfigurationManager()
     try configurationManager.configure(publishableKey: publishableKey, options: options)
@@ -79,7 +79,7 @@ final class DependencyContainer: Dependencies {
       probesAccessGroup: probesAccessGroupOverride ?? !EnvironmentDetection.isRunningInTests,
       keychainStorageOverride: keychainStorageOverride,
       ownerIdentifierProvider: ownerIdentifierProvider,
-      applicationIdentifierProvider: applicationIdentifierProvider
+      applicationIdentifierEntitlementProvider: applicationIdentifierEntitlementProvider
     )
   }
 
@@ -95,7 +95,7 @@ final class DependencyContainer: Dependencies {
       probesAccessGroup: false,
       keychainStorageOverride: nil,
       ownerIdentifierProvider: { Bundle.main.bundleIdentifier },
-      applicationIdentifierProvider: { DependencyContainer.applicationIdentifier }
+      applicationIdentifierEntitlementProvider: { nil }
     )
   }
 
@@ -108,7 +108,7 @@ final class DependencyContainer: Dependencies {
     probesAccessGroup: Bool,
     keychainStorageOverride: (any KeychainStorage)?,
     ownerIdentifierProvider: () -> String?,
-    applicationIdentifierProvider: () -> String?
+    applicationIdentifierEntitlementProvider: () -> String?
   ) {
     self.configurationManager = configurationManager
     sessionStatusLogger = SessionStatusLogger()
@@ -121,7 +121,7 @@ final class DependencyContainer: Dependencies {
       ownerIdentifier: ownerIdentifierProvider()?.trimmingCharacters(in: .whitespacesAndNewlines),
       probesAccessGroup: probesAccessGroup,
       keychainStorageOverride: keychainStorageOverride,
-      applicationIdentifier: keychainStorageOverride == nil ? applicationIdentifierProvider() : nil
+      applicationIdentifierEntitlement: keychainStorageOverride == nil ? applicationIdentifierEntitlementProvider() : nil
     )
     let cacheWrites = Self.makeCacheWrites(cacheKeychain: keychainStorages.cacheKeychain)
     self.cacheWrites = cacheWrites
@@ -180,7 +180,7 @@ final class DependencyContainer: Dependencies {
     ownerIdentifier: String?,
     probesAccessGroup: Bool,
     keychainStorageOverride: (any KeychainStorage)?,
-    applicationIdentifier: String?
+    applicationIdentifierEntitlement: String?
   ) -> KeychainStorages {
     if let keychainStorageOverride {
       return KeychainStorages(
@@ -196,10 +196,10 @@ final class DependencyContainer: Dependencies {
     let configured = makeKeychainStorage(config: config)
     guard config.normalizedAccessGroup != nil else {
       let appLocal = makeAppLocalKeychainStorage(
-        current: configured,
+        fileBased: configured,
         previous: [],
-        dataProtectionKeychain: applicationIdentifier.map {
-          SystemKeychain(service: config.service, accessGroup: $0, useDataProtectionKeychain: true)
+        dataProtection: applicationIdentifierEntitlement.map {
+          (keychain: SystemKeychain(service: config.service, accessGroup: $0, useDataProtectionKeychain: true), previous: [])
         }
       )
       return KeychainStorages(
@@ -216,13 +216,24 @@ final class DependencyContainer: Dependencies {
     let allGroups = makeKeychainStorage(service: config.service, accessGroup: nil)
     let isInGroup = !probesAccessGroup || canAccessAccessGroup(configured)
     let appLocalService = "\(ownerIdentifier.nilIfEmpty ?? config.service).clerk.app"
-    let appLocalDataProtectionGroup: String?? = isInGroup ? .some(nil) : applicationIdentifier.map { .some($0) }
+    let appLocalInDefaultGroup = SystemKeychain(service: appLocalService, accessGroup: nil, useDataProtectionKeychain: true)
+    let appLocalDataProtection: (keychain: SystemKeychain, previous: [any KeychainStorage])? = if let applicationIdentifierEntitlement {
+      (
+        keychain: SystemKeychain(service: appLocalService, accessGroup: applicationIdentifierEntitlement, useDataProtectionKeychain: true),
+        previous: [
+          appLocalInDefaultGroup,
+          SystemKeychain(service: config.service, accessGroup: applicationIdentifierEntitlement, useDataProtectionKeychain: true),
+        ]
+      )
+    } else if isInGroup {
+      (keychain: appLocalInDefaultGroup, previous: [])
+    } else {
+      nil
+    }
     let appLocal = makeAppLocalKeychainStorage(
-      current: SystemKeychain(service: appLocalService, accessGroup: nil),
+      fileBased: SystemKeychain(service: appLocalService, accessGroup: nil),
       previous: [allGroups],
-      dataProtectionKeychain: appLocalDataProtectionGroup.map {
-        SystemKeychain(service: appLocalService, accessGroup: $0, useDataProtectionKeychain: true)
-      }
+      dataProtection: appLocalDataProtection
     )
     return KeychainStorages(
       shared: configured,
@@ -290,36 +301,62 @@ final class DependencyContainer: Dependencies {
   /// when the app may use it: the file-based keychain asks for the login password whenever a build
   /// with a different code signature reads an item, and it deadlocks when two threads call it at
   /// once.
+  ///
+  /// Items in the data protection keychain name the app's own group: an item added without a
+  /// group goes to the first group in the app's entitlements, so a change to that list would
+  /// leave a second copy that reads without a group can return instead.
   private static func makeAppLocalKeychainStorage(
-    current: any KeychainStorage,
+    fileBased: any KeychainStorage,
     previous: [any KeychainStorage],
-    dataProtectionKeychain: SystemKeychain?
+    dataProtection: (keychain: SystemKeychain, previous: [any KeychainStorage])?
   ) -> (storage: any KeychainStorage, cacheKeychain: CacheKeychain) {
     #if os(macOS)
-    if let dataProtectionKeychain {
+    if let dataProtection {
       return (
-        MigratingKeychainStorage(primary: dataProtectionKeychain, fallbacks: [current] + previous),
+        MigratingKeychainStorage(
+          primary: dataProtection.keychain,
+          fallbacks: dataProtection.previous + [fileBased] + previous
+        ),
         .dataProtectionMigratingFromFileBased
       )
     }
     #endif
 
     let storage: any KeychainStorage = previous.isEmpty
-      ? current
-      : MigratingKeychainStorage(primary: current, fallbacks: previous)
+      ? fileBased
+      : MigratingKeychainStorage(primary: fileBased, fallbacks: previous)
     return (storage, platformDefaultCacheKeychain)
   }
 
   /// A macOS app can use the data protection keychain only when a provisioning profile authorizes
   /// its keychain entitlements, and every such app has an application identifier, which is also one
-  /// of its keychain access groups. Reading it checks the app's own signature, not the keychain.
-  static var applicationIdentifier: String? {
+  /// of its keychain access groups. macOS can still launch an app whose profile doesn't authorize
+  /// everything it claims and then refuse it the keychain, so the group is tried once before use.
+  static var applicationIdentifierEntitlement: String? {
     #if os(macOS)
-    guard let task = SecTaskCreateFromSelf(nil) else { return nil }
-    return SecTaskCopyValueForEntitlement(task, "com.apple.application-identifier" as CFString, nil) as? String
+    guard let task = SecTaskCreateFromSelf(nil),
+          let identifier = SecTaskCopyValueForEntitlement(task, "com.apple.application-identifier" as CFString, nil) as? String
+    else { return nil }
+    return canUseDataProtectionKeychain(accessGroup: identifier) ? identifier : nil
     #else
     nil
     #endif
+  }
+
+  static func canUseDataProtectionKeychain(accessGroup: String) -> Bool {
+    let keychain = SystemKeychain(service: "clerk", accessGroup: accessGroup, useDataProtectionKeychain: true)
+    do {
+      _ = try keychain.hasItem(forKey: ClerkKeychainKey.cachedClient.rawValue)
+      return true
+    } catch let error as KeychainError where error.isMissingEntitlement {
+      ClerkLogger.error(
+        "macOS refuses this app the data protection keychain, so Clerk keeps its private state in the file-based keychain. Check that the app's provisioning profile authorizes every entitlement it is signed with."
+      )
+      return false
+    } catch {
+      ClerkLogger.logError(error, message: "Failed to read the data protection keychain")
+      return true
+    }
   }
 
   static var mobileHeaderValue: String {
