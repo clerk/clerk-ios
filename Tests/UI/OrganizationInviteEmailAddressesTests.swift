@@ -261,6 +261,20 @@ struct OrganizationInviteEmailAddressesTests {
   }
 
   @Test
+  func pastingAnAddressBeforeTheAddressBeingTypedDoesNotFinishIt() {
+    var addresses = OrganizationInviteEmailAddresses()
+    addresses.type("ada@example.co")
+
+    let oldDraft = addresses.draft
+    addresses.draft = "bob@example.com, " + addresses.draft
+    addresses.splitDraft(changedFrom: oldDraft)
+    addresses.type("m")
+
+    #expect(addresses.tags == ["bob@example.com"])
+    #expect(addresses.draft == "ada@example.com")
+  }
+
+  @Test
   func aPastedDuplicateIsNotSentAfterItsTagIsRemoved() {
     var addresses = OrganizationInviteEmailAddresses()
     addresses.paste("ada@example.com, bob@example.com, ada@example.com, typo")

@@ -311,7 +311,9 @@ struct OrganizationInviteEmailAddresses: Equatable {
       && Self.lastPiece(of: oldDraft).contains("@")
     guard insertedADelimiter || insertedAPiece || appendedAnotherAddress else { return }
 
-    let reachedTheLastPiece = !draft[insertion.endIndex...].unicodeScalars.contains { Self.delimiters.contains($0) }
+    let endedWithADelimiter = insertion.unicodeScalars.last.map { Self.delimiters.contains($0) } ?? false
+    let reachedTheLastPiece = !endedWithADelimiter
+      && !draft[insertion.endIndex...].unicodeScalars.contains { Self.delimiters.contains($0) }
     if appendedAnotherAddress {
       draft = oldDraft + " " + insertion
     }
