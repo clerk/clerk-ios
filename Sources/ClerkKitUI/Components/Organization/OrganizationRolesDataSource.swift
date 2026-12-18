@@ -13,7 +13,7 @@ import Observation
 final class OrganizationRolesDataSource: OrganizationScopedContent {
   private static let pageSize = 20
 
-  let scope: OrganizationScope
+  let scope: OrganizationScope.Membership
   let list: OrganizationPagedList<RoleResource, Void>
   var error: Error?
 
@@ -29,7 +29,7 @@ final class OrganizationRolesDataSource: OrganizationScopedContent {
     list.isLoading
   }
 
-  init(scope: OrganizationScope) {
+  init(scope: OrganizationScope.Membership) {
     let organization = scope.organization
     self.scope = scope
     list = OrganizationPagedList(name: "roles", isLoading: true) { _, _, _ in

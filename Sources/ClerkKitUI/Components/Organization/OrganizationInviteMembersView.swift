@@ -25,7 +25,7 @@ struct OrganizationInviteMembersView: View {
   }
 
   private var roles: OrganizationRolesDataSource? {
-    rolesStore.content(for: scope)
+    rolesStore.content(for: scope?.membership)
   }
 
   private var roleOptions: [RoleResource] {
@@ -119,7 +119,7 @@ struct OrganizationInviteMembersView: View {
     }
     .onChange(of: scope, initial: true) { oldScope, newScope in
       emailAddresses.clear(ifMembershipChangedFrom: oldScope, to: newScope)
-      rolesStore.bind(newScope)
+      rolesStore.bind(newScope?.membership)
     }
     #if os(macOS)
     .frame(minWidth: 420, maxWidth: 520, minHeight: 320)

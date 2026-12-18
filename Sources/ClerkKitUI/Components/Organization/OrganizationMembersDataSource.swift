@@ -44,7 +44,7 @@ final class OrganizationMembersDataSource: OrganizationScopedContent {
         includeClient: includeClient
       )
     }
-    roles = OrganizationRolesDataSource(scope: scope)
+    roles = OrganizationRolesDataSource(scope: scope.membership)
 
     let reportError: @MainActor (Error) -> Void = { [weak self] error in
       self?.error = error
