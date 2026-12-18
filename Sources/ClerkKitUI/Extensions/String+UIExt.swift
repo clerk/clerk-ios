@@ -40,6 +40,22 @@ extension String {
     let matches = detector.matches(in: self, options: [], range: range)
     return matches.count == 1 && matches.first?.range == range
   }
+
+  func insertion(replacing oldValue: String) -> Substring {
+    let old = Array(oldValue)
+    let new = Array(self)
+    var prefix = 0
+    while prefix < old.count, prefix < new.count, old[prefix] == new[prefix] {
+      prefix += 1
+    }
+    var suffix = 0
+    while suffix < old.count - prefix, suffix < new.count - prefix,
+          old[old.count - 1 - suffix] == new[new.count - 1 - suffix]
+    {
+      suffix += 1
+    }
+    return dropFirst(prefix).dropLast(suffix)
+  }
 }
 
 #endif

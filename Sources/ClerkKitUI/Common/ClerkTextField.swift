@@ -204,7 +204,7 @@ struct SecureFieldRefresh {
   private var isPending = false
 
   mutating func textChanged(from oldValue: String, to newValue: String) {
-    if Self.insertedCount(from: oldValue, to: newValue) > 1 {
+    if newValue.insertion(replacing: oldValue).count > 1 {
       isPending = true
     }
   }
@@ -223,22 +223,6 @@ struct SecureFieldRefresh {
     guard isSwapped, let last = text.last else { return text }
     let replacement = last == "a" ? "b" : String(repeating: "a", count: last.utf16.count)
     return text.dropLast() + replacement
-  }
-
-  private static func insertedCount(from oldValue: String, to newValue: String) -> Int {
-    let old = Array(oldValue)
-    let new = Array(newValue)
-    var prefix = 0
-    while prefix < old.count, prefix < new.count, old[prefix] == new[prefix] {
-      prefix += 1
-    }
-    var suffix = 0
-    while suffix < old.count - prefix, suffix < new.count - prefix,
-          old[old.count - 1 - suffix] == new[new.count - 1 - suffix]
-    {
-      suffix += 1
-    }
-    return new.count - prefix - suffix
   }
 }
 

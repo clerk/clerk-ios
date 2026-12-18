@@ -25,7 +25,7 @@ struct OrganizationInviteEmailAddressesTests {
   }
 
   @Test
-  func aRepeatedAddressStaysInTheDraftAndIsNotSubmittedTwice() {
+  func aRepeatedAddressIsDroppedAndNotSubmittedTwice() {
     var addresses = OrganizationInviteEmailAddresses()
     addresses.type("ada@example.com, ")
 
@@ -36,7 +36,7 @@ struct OrganizationInviteEmailAddressesTests {
     addresses.type(" ")
 
     #expect(addresses.tags == ["ada@example.com"])
-    #expect(addresses.draft == "ada@example.com ")
+    #expect(addresses.draft.isEmpty)
   }
 
   @Test
@@ -156,6 +156,19 @@ struct OrganizationInviteEmailAddressesTests {
   }
 
   @Test
+  func aDomainKeyInsertedIntoAKeptFragmentDoesNotFinishIt() {
+    var addresses = OrganizationInviteEmailAddresses()
+    addresses.type("grace@example,")
+
+    let oldDraft = addresses.draft
+    addresses.draft.insert(contentsOf: ".com", at: addresses.draft.index(before: addresses.draft.endIndex))
+    addresses.splitDraft(changedFrom: oldDraft)
+
+    #expect(addresses.tags.isEmpty)
+    #expect(addresses.draft == "grace@example.com ")
+  }
+
+  @Test
   func aDomainKeyInsertedAfterTypingDoesNotFinishTheAddress() {
     var addresses = OrganizationInviteEmailAddresses()
     addresses.type("ada@example")
@@ -174,6 +187,113 @@ struct OrganizationInviteEmailAddressesTests {
 
     #expect(addresses.tags == ["ada@example.com"])
     #expect(addresses.draft.isEmpty)
+  }
+
+  @Test
+  func pastingOverAFragmentTagsTheAddressesSoALaterPasteCannotJoinThem() {
+    var addresses = OrganizationInviteEmailAddresses()
+    addresses.type("typo,")
+
+    let oldDraft = addresses.draft
+    addresses.draft = "ada@example.com,bob@example.com"
+    addresses.splitDraft(changedFrom: oldDraft)
+    addresses.paste("grace@example.com")
+
+    #expect(addresses.tags == ["ada@example.com", "bob@example.com", "grace@example.com"])
+    #expect(addresses.submittable == ["ada@example.com", "bob@example.com", "grace@example.com"])
+  }
+
+  @Test
+  func pastingEarlierInTheFieldDoesNotFinishTheAddressBeingTyped() {
+    var addresses = OrganizationInviteEmailAddresses()
+    addresses.type("bob@longcompany ada@example.co")
+
+    let oldDraft = addresses.draft
+    addresses.draft = addresses.draft.replacingOccurrences(of: "longcompany ", with: "example.com, ")
+    addresses.splitDraft(changedFrom: oldDraft)
+    addresses.type("m")
+
+    #expect(addresses.tags == ["bob@example.com"])
+    #expect(addresses.draft == "ada@example.com")
+    #expect(addresses.submittable == ["bob@example.com", "ada@example.com"])
+  }
+
+  @Test
+  func pastingOverTextWithTheSameLastLetterFinishesTheLastAddress() {
+    var addresses = OrganizationInviteEmailAddresses()
+    addresses.type("team")
+
+    let oldDraft = addresses.draft
+    addresses.draft = "ada@example.com,bob@example.com"
+    addresses.splitDraft(changedFrom: oldDraft)
+    addresses.paste("cy@example.com")
+
+    #expect(addresses.tags == ["ada@example.com", "bob@example.com", "cy@example.com"])
+    #expect(addresses.draft.isEmpty)
+  }
+
+  @Test
+  func pastingAnAddressRightAfterAnUntaggedAddressKeepsThemApart() {
+    var addresses = OrganizationInviteEmailAddresses()
+    addresses.paste("team typo")
+    var oldDraft = addresses.draft
+    addresses.draft = "team ada@example.com"
+    addresses.splitDraft(changedFrom: oldDraft)
+    oldDraft = addresses.draft
+    addresses.draft = "ada@example.com"
+    addresses.splitDraft(changedFrom: oldDraft)
+
+    addresses.paste("grace@example.com")
+
+    #expect(addresses.tags == ["ada@example.com", "grace@example.com"])
+    #expect(addresses.draft.isEmpty)
+  }
+
+  @Test
+  func aDomainPastedOntoAnAddressStillCompletesIt() {
+    var addresses = OrganizationInviteEmailAddresses()
+    addresses.type("ada@example.co")
+
+    addresses.paste(".uk")
+
+    #expect(addresses.tags.isEmpty)
+    #expect(addresses.draft == "ada@example.co.uk")
+  }
+
+  @Test
+  func aPastedDuplicateIsNotSentAfterItsTagIsRemoved() {
+    var addresses = OrganizationInviteEmailAddresses()
+    addresses.paste("ada@example.com, bob@example.com, ada@example.com, typo")
+
+    addresses.remove("ada@example.com")
+
+    #expect(addresses.tags == ["bob@example.com"])
+    #expect(addresses.draft == "typo")
+    #expect(addresses.submittable == ["bob@example.com"])
+  }
+
+  @Test
+  func committingADuplicateClearsIt() {
+    var addresses = OrganizationInviteEmailAddresses()
+    addresses.type("ada@example.com,ada@example.com")
+
+    addresses.commitDraft()
+
+    #expect(addresses.tags == ["ada@example.com"])
+    #expect(addresses.draft.isEmpty)
+  }
+
+  @Test
+  func pastingAddressesOneAtATimeAfterAFragmentTagsEach() {
+    var addresses = OrganizationInviteEmailAddresses()
+    addresses.type("sales,")
+
+    addresses.paste("ada@example.com")
+    addresses.paste("grace@example.com")
+
+    #expect(addresses.tags == ["ada@example.com", "grace@example.com"])
+    #expect(addresses.draft == "sales ")
+    #expect(addresses.submittable == ["ada@example.com", "grace@example.com"])
   }
 
   @Test
