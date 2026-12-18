@@ -28,7 +28,8 @@ struct DependencyContainerKeychainTests {
     let container = try DependencyContainer(
       publishableKey: testPublishableKey,
       options: .init(keychainConfig: .init(service: "service")),
-      runtimeScope: ClerkRuntimeScope()
+      runtimeScope: ClerkRuntimeScope(),
+      applicationIdentifierProvider: { nil }
     )
 
     #if os(macOS)
@@ -99,13 +100,14 @@ struct DependencyContainerKeychainTests {
   #if os(macOS)
   @Test
   @MainActor
-  func withoutAccessToTheGroupPrivateStateStaysInTheFileBasedKeychain() throws {
+  func withoutAccessToTheGroupOrAnApplicationIdentifierPrivateStateStaysInTheFileBasedKeychain() throws {
     let container = try DependencyContainer(
       publishableKey: testPublishableKey,
       options: .init(keychainConfig: .init(service: "service", accessGroup: "group.example")),
       runtimeScope: ClerkRuntimeScope(),
       probesAccessGroupOverride: true,
-      ownerIdentifierProvider: { "com.example.app" }
+      ownerIdentifierProvider: { "com.example.app" },
+      applicationIdentifierProvider: { nil }
     )
 
     #expect(!container.identityIsInAccessGroup)
@@ -114,6 +116,95 @@ struct DependencyContainerKeychainTests {
     #expect(!primary.useDataProtectionKeychain)
     #expect(privateStorage.fallbacks.count == 1)
     #expect(container.cacheWrites.callingThreadWrites == [.set, .delete])
+  }
+  #endif
+
+  #if os(macOS)
+  @Test
+  @MainActor
+  func withoutAnAccessGroupPrivateStateMovesToTheDataProtectionKeychainWhenTheAppMayUseIt() throws {
+    let container = try DependencyContainer(
+      publishableKey: testPublishableKey,
+      options: .init(keychainConfig: .init(service: "service")),
+      runtimeScope: ClerkRuntimeScope(),
+      applicationIdentifierProvider: { "TEAM.com.example.app" }
+    )
+
+    let identity = try #require(container.identityStore.keychain as? SystemKeychain)
+    #expect(identity.service == "service")
+    #expect(!identity.useDataProtectionKeychain)
+    #expect(container.keychain is SystemKeychain)
+    let privateStorage = try #require(container.appLocalKeychain as? MigratingKeychainStorage)
+    let primary = try #require(privateStorage.primary as? SystemKeychain)
+    #expect(primary.service == "service")
+    #expect(primary.accessGroup == "TEAM.com.example.app")
+    #expect(primary.useDataProtectionKeychain)
+    let fallbacks = try privateStorage.fallbacks.map { try #require($0 as? SystemKeychain) }
+    #expect(fallbacks.count == 1)
+    #expect(fallbacks.first?.service == "service")
+    #expect(fallbacks.first?.useDataProtectionKeychain == false)
+    #expect(container.cacheWrites.callingThreadWrites == [.delete])
+  }
+
+  @Test
+  @MainActor
+  func withoutAnAccessGroupOrAnApplicationIdentifierPrivateStateStaysInTheFileBasedKeychain() throws {
+    let container = try DependencyContainer(
+      publishableKey: testPublishableKey,
+      options: .init(keychainConfig: .init(service: "service")),
+      runtimeScope: ClerkRuntimeScope(),
+      applicationIdentifierProvider: { nil }
+    )
+
+    let privateStorage = try #require(container.appLocalKeychain as? SystemKeychain)
+    #expect(!privateStorage.useDataProtectionKeychain)
+    #expect(container.cacheWrites.callingThreadWrites == [.set, .delete])
+  }
+
+  @Test
+  @MainActor
+  func withoutAccessToTheGroupPrivateStateMovesToTheDataProtectionKeychainWhenTheAppMayUseIt() throws {
+    let container = try DependencyContainer(
+      publishableKey: testPublishableKey,
+      options: .init(keychainConfig: .init(service: "service", accessGroup: "group.example")),
+      runtimeScope: ClerkRuntimeScope(),
+      probesAccessGroupOverride: true,
+      ownerIdentifierProvider: { "com.example.app" },
+      applicationIdentifierProvider: { "TEAM.com.example.app" }
+    )
+
+    #expect(!container.identityIsInAccessGroup)
+    let privateStorage = try #require(container.appLocalKeychain as? MigratingKeychainStorage)
+    let primary = try #require(privateStorage.primary as? SystemKeychain)
+    #expect(primary.service == "com.example.app.clerk.app")
+    #expect(primary.accessGroup == "TEAM.com.example.app")
+    #expect(primary.useDataProtectionKeychain)
+    let fallbacks = try privateStorage.fallbacks.map { try #require($0 as? SystemKeychain) }
+    #expect(fallbacks.map(\.service) == ["com.example.app.clerk.app", "service"])
+    #expect(fallbacks.allSatisfy { !$0.useDataProtectionKeychain })
+    #expect(container.cacheWrites.callingThreadWrites == [.delete])
+  }
+
+  @Test
+  @MainActor
+  func anAppThatReachesItsGroupKeepsPrivateStateInItsDefaultGroup() throws {
+    let container = try DependencyContainer(
+      publishableKey: testPublishableKey,
+      options: .init(keychainConfig: .init(service: "service", accessGroup: "group.example")),
+      runtimeScope: ClerkRuntimeScope(),
+      ownerIdentifierProvider: { "com.example.app" },
+      applicationIdentifierProvider: { "TEAM.com.example.app" }
+    )
+
+    let privateStorage = try #require(container.appLocalKeychain as? MigratingKeychainStorage)
+    let primary = try #require(privateStorage.primary as? SystemKeychain)
+    #expect(primary.accessGroup == nil)
+    #expect(primary.useDataProtectionKeychain)
+  }
+
+  @Test
+  func theTestRunnerHasNoApplicationIdentifier() {
+    #expect(DependencyContainer.applicationIdentifier == nil)
   }
   #endif
 
