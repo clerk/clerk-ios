@@ -192,8 +192,10 @@ struct OrganizationInviteMembersView: View {
         Menu {
           ForEach(roleOptions) { role in
             Button {
-              selectedRoleKey = role.key
-              clearErrors()
+              if role.key != selectedRoleKey {
+                selectedRoleKey = role.key
+                clearErrors()
+              }
             } label: {
               Text(verbatim: role.name)
             }
