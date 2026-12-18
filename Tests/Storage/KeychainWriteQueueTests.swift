@@ -15,7 +15,7 @@ struct KeychainWriteQueueTests {
     let keychain = ThreadRecordingKeychain()
     let writes = KeychainWriteQueue()
 
-    writes.enqueue(.cachedClient) { try? keychain.set(Data("client".utf8), forKey: "client") }
+    writes.enqueue(.cachedClient, .set) { try? keychain.set(Data("client".utf8), forKey: "client") }
     await writes.waitForPendingWrites()
 
     #expect(keychain.mainThreadWrites.isEmpty)
@@ -42,8 +42,8 @@ struct KeychainWriteQueueTests {
     let keychain = InMemoryKeychain()
     let writes = KeychainWriteQueue()
 
-    writes.enqueue(.cachedClient) { try? keychain.set(Data("client".utf8), forKey: "client") }
-    writes.enqueue(.cachedEnvironment) { try? keychain.set(Data("environment".utf8), forKey: "environment") }
+    writes.enqueue(.cachedClient, .set) { try? keychain.set(Data("client".utf8), forKey: "client") }
+    writes.enqueue(.cachedEnvironment, .set) { try? keychain.set(Data("environment".utf8), forKey: "environment") }
     await writes.waitForPendingWrites()
 
     #expect(try keychain.data(forKey: "client") == Data("client".utf8))
@@ -57,7 +57,7 @@ struct KeychainWriteQueueTests {
 
     enqueue("running", into: keychain, on: writes)
     await keychain.waitUntilWriteStarts()
-    writes.enqueue(.cachedClient) { try? keychain.deleteItem(forKey: "client") }
+    writes.enqueue(.cachedClient, .delete) { try? keychain.deleteItem(forKey: "client") }
     keychain.release()
     await writes.waitForPendingWrites()
 
@@ -86,7 +86,7 @@ struct KeychainWriteQueueTests {
     let writes = KeychainWriteQueue()
 
     writes.pauseWrites()
-    writes.enqueue(.cachedClient) { try? keychain.set(Data("client".utf8), forKey: "client") }
+    writes.enqueue(.cachedClient, .set) { try? keychain.set(Data("client".utf8), forKey: "client") }
     await writes.waitForPendingWrites()
     #expect(try keychain.data(forKey: "client") == nil)
 
@@ -147,15 +147,45 @@ struct KeychainWriteQueueTests {
   @Test
   func writesOnTheCallingThreadFinishBeforeEnqueueReturns() throws {
     let keychain = ThreadRecordingKeychain()
-    let writes = KeychainWriteQueue(writesOnCallingThread: true)
+    let writes = KeychainWriteQueue(callingThreadWrites: [.set, .delete])
 
-    writes.enqueue(.cachedClient) { try? keychain.set(Data("client".utf8), forKey: "client") }
+    writes.enqueue(.cachedClient, .set) { try? keychain.set(Data("client".utf8), forKey: "client") }
 
     #expect(try keychain.data(forKey: "client") == Data("client".utf8))
     #expect(keychain.mainThreadWrites == ["client"])
   }
 
+  @Test
+  func deletesStayOnTheCallingThreadWhileSetsRunInTheBackground() async {
+    let keychain = ThreadRecordingKeychain()
+    let writes = KeychainWriteQueue(callingThreadWrites: [.delete])
+
+    writes.enqueue(.cachedEnvironment, .set) { try? keychain.set(Data("environment".utf8), forKey: "environment") }
+    writes.enqueue(.cachedClient, .delete) { try? keychain.deleteItem(forKey: "client") }
+    await writes.waitForPendingWrites()
+
+    #expect(keychain.backgroundWrites == ["environment"])
+    #expect(keychain.mainThreadWrites == ["client"])
+  }
+
+  @Test
+  func aCallingThreadDeleteWaitsForARunningSetAndDropsAPendingOne() async throws {
+    let keychain = StalledWriteKeychain()
+    let writes = KeychainWriteQueue(callingThreadWrites: [.delete])
+
+    enqueue("running", into: keychain, on: writes)
+    await keychain.waitUntilWriteStarts()
+    enqueue("pending", into: keychain, on: writes)
+    DispatchQueue.global().asyncAfter(deadline: .now() + 0.1) { keychain.release() }
+    writes.enqueue(.cachedClient, .delete) { try? keychain.deleteItem(forKey: "client") }
+
+    #expect(keychain.writtenValues == [Data("running".utf8)])
+    #expect(try keychain.data(forKey: "client") == nil)
+    await writes.waitForPendingWrites()
+    #expect(keychain.writtenValues == [Data("running".utf8)])
+  }
+
   private func enqueue(_ value: String, into keychain: StalledWriteKeychain, on writes: KeychainWriteQueue) {
-    writes.enqueue(.cachedClient) { try? keychain.set(Data(value.utf8), forKey: "client") }
+    writes.enqueue(.cachedClient, .set) { try? keychain.set(Data(value.utf8), forKey: "client") }
   }
 }

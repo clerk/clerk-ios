@@ -100,6 +100,22 @@ enum SessionAuthorization {
     return (org, user)
   }
 
+  static func tokenChangesAuthorization(from previous: TokenResource, to incoming: TokenResource) -> Bool {
+    if previous.featuresClaim != incoming.featuresClaim || previous.plansClaim != incoming.plansClaim {
+      return true
+    }
+    switch (previous.factorVerificationAgeClaim, incoming.factorVerificationAgeClaim) {
+    case (nil, nil):
+      return false
+    case (let previousAges?, let incomingAges?):
+      return zip(previousAges, incomingAges).contains { previousAge, incomingAge in
+        (previousAge == -1) != (incomingAge == -1) || incomingAge < previousAge
+      }
+    default:
+      return true
+    }
+  }
+
   private static func combine(_ results: [CheckResult]) -> Bool {
     results.contains(.pass) && results.allSatisfy { $0 == .pass || $0 == .skip }
   }

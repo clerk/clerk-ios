@@ -186,7 +186,7 @@ actor SessionTokenFetcher {
         }
         return stored.canonicalToken
       }
-    } else if let accepted = controller.updateSessionToken(token, for: context) {
+    } else if let accepted = controller.updateSessionToken(token, for: context, forced: options.skipCache) {
       return accepted
     }
     return token

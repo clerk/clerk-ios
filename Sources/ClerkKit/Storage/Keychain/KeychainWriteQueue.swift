@@ -7,22 +7,27 @@ import Foundation
 
 /// Keychain calls wait on `securityd` over XPC and can take seconds, so they must stay off
 /// the main thread. The exception is the file-based macOS keychain, which deadlocks when two
-/// threads call it at once; there `writesOnCallingThread` keeps writes on the caller's thread
-/// (see `DependencyContainer.makeCacheWrites()`).
+/// threads call it at once; writes that reach it stay on the caller's thread (see
+/// `DependencyContainer.makeCacheWrites(cacheKeychain:)`).
 final class KeychainWriteQueue: @unchecked Sendable {
+  enum WriteKind {
+    case set
+    case delete
+  }
+
   private let queue = DispatchQueue(label: "com.clerk.keychain-writes", qos: .userInitiated)
   private let lock = NSLock()
   private var pendingWrites: [ClerkKeychainKey: @Sendable () -> Void] = [:]
   private var pauseCount = 0
-  let writesOnCallingThread: Bool
+  let callingThreadWrites: Set<WriteKind>
 
-  init(writesOnCallingThread: Bool = false) {
-    self.writesOnCallingThread = writesOnCallingThread
+  init(callingThreadWrites: Set<WriteKind> = []) {
+    self.callingThreadWrites = callingThreadWrites
   }
 
-  func enqueue(_ key: ClerkKeychainKey, _ write: @escaping @Sendable () -> Void) {
-    guard !writesOnCallingThread else {
-      write()
+  func enqueue(_ key: ClerkKeychainKey, _ kind: WriteKind, _ write: @escaping @Sendable () -> Void) {
+    guard !callingThreadWrites.contains(kind) else {
+      writeNow(key, write)
       return
     }
     let shouldSchedule = lock.withLock {

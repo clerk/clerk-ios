@@ -6,6 +6,7 @@
 //
 
 import Foundation
+import os
 
 protocol CacheCoordinator: AnyObject, Sendable {
   /// Sets the environment if the current environment is empty.
@@ -18,6 +19,7 @@ final class CacheManager {
   private let keychain: any KeychainStorage
   private let writes: KeychainWriteQueue
   private var isShutdown = false
+  private let storedEnvironment = OSAllocatedUnfairLock<Clerk.Environment?>(initialState: nil)
 
   init(coordinator: any CacheCoordinator, keychain: any KeychainStorage, writes: KeychainWriteQueue) {
     self.coordinator = coordinator
@@ -31,6 +33,7 @@ final class CacheManager {
         return
       }
       let environment = try JSONDecoder.clerkDecoder.decode(Clerk.Environment.self, from: data)
+      storedEnvironment.withLock { $0 = environment }
       coordinator?.setEnvironmentIfNeeded(environment)
     } catch {
       ClerkLogger.logError(
@@ -42,8 +45,15 @@ final class CacheManager {
 
   func saveEnvironment(_ environment: Clerk.Environment) {
     guard !isShutdown else { return }
+    let isStored = storedEnvironment.withLock { stored in
+      guard stored != environment else { return true }
+      stored = environment
+      return false
+    }
+    guard !isStored else { return }
     let keychain = keychain
-    writes.enqueue(.cachedEnvironment) {
+    let storedEnvironment = storedEnvironment
+    writes.enqueue(.cachedEnvironment, .set) {
       do {
         try keychain.set(
           JSONEncoder.clerkEncoder.encode(environment),
@@ -54,6 +64,11 @@ final class CacheManager {
           error,
           message: "Failed to save environment to keychain. This is non-critical but may affect offline functionality."
         )
+        storedEnvironment.withLock { stored in
+          if stored == environment {
+            stored = nil
+          }
+        }
       }
     }
   }
@@ -66,7 +81,15 @@ final class CacheManager {
 
 extension CacheManager: ClerkInternalStateChangeObserver {
   func handle(_ change: ClerkInternalStateChange, from clerk: Clerk) throws {
-    guard case .environmentDidChange = change, let environment = clerk.environment else { return }
-    saveEnvironment(environment)
+    switch change {
+    case .environmentDidChange:
+      if let environment = clerk.environment {
+        saveEnvironment(environment)
+      }
+    case .localStorageDidClear:
+      storedEnvironment.withLock { $0 = nil }
+    case .clientDidChange, .deviceTokenDidChange, .identityDidChange, .applicationDidEnterForeground:
+      break
+    }
   }
 }

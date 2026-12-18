@@ -80,6 +80,69 @@ struct CacheManagerTests {
   }
 
   @Test
+  func restoringTheCachedEnvironmentDoesNotWriteItBack() async throws {
+    let keychain = ThreadRecordingKeychain()
+    let writes = KeychainWriteQueue()
+    try keychain.set(JSONEncoder.clerkEncoder.encode(Clerk.Environment.mock), forKey: ClerkKeychainKey.cachedEnvironment.rawValue)
+    let restoring = CacheManager(coordinator: MockCacheCoordinator(), keychain: keychain, writes: writes)
+
+    restoring.loadCachedData()
+    restoring.saveEnvironment(.mock)
+    await writes.waitForPendingWrites()
+
+    #expect(keychain.backgroundWrites.isEmpty)
+  }
+
+  @Test
+  func onlyEnvironmentsThatDifferFromTheStoredOneAreWritten() async {
+    let keychain = ThreadRecordingKeychain()
+    let writes = KeychainWriteQueue()
+    let cacheManager = CacheManager(coordinator: MockCacheCoordinator(), keychain: keychain, writes: writes)
+    var changed = Clerk.Environment.mock
+    changed.displayConfig.applicationName = "Changed"
+
+    for environment in [Clerk.Environment.mock, .mock, changed, .mock] {
+      cacheManager.saveEnvironment(environment)
+      await writes.waitForPendingWrites()
+    }
+
+    #expect(keychain.backgroundWrites.count == 3)
+  }
+
+  @Test
+  func clearingLocalStorageWritesTheEnvironmentAgain() async throws {
+    let keychain = ThreadRecordingKeychain()
+    let writes = KeychainWriteQueue()
+    let cacheManager = CacheManager(coordinator: MockCacheCoordinator(), keychain: keychain, writes: writes)
+
+    cacheManager.saveEnvironment(.mock)
+    await writes.waitForPendingWrites()
+    try cacheManager.handle(.localStorageDidClear, from: Clerk())
+    cacheManager.saveEnvironment(.mock)
+    await writes.waitForPendingWrites()
+
+    #expect(keychain.backgroundWrites.count == 2)
+  }
+
+  @Test(arguments: [false, true])
+  func aFailedWriteIsRetriedWithTheSameEnvironment(writesOnCallingThread: Bool) async throws {
+    let keychain = FailableIdentityKeychain()
+    let writes = KeychainWriteQueue(callingThreadWrites: writesOnCallingThread ? [.set, .delete] : [])
+    let cacheManager = CacheManager(coordinator: MockCacheCoordinator(), keychain: keychain, writes: writes)
+
+    keychain.failsWrites = true
+    cacheManager.saveEnvironment(.mock)
+    if !writesOnCallingThread {
+      await writes.waitForPendingWrites()
+    }
+    keychain.failsWrites = false
+    cacheManager.saveEnvironment(.mock)
+    await writes.waitForPendingWrites()
+
+    #expect(try keychain.hasItem(forKey: ClerkKeychainKey.cachedEnvironment.rawValue))
+  }
+
+  @Test
   func missingOrCorruptCacheIsIgnored() throws {
     let keychain = InMemoryKeychain()
     let writes = KeychainWriteQueue()

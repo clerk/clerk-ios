@@ -33,6 +33,7 @@ final class MockDependencyContainer: Dependencies {
     identityKeychain: (any KeychainStorage)? = nil,
     clientKeychain: (any KeychainStorage)? = nil,
     identityIsInAccessGroup: Bool = false,
+    cacheWrites: KeychainWriteQueue = KeychainWriteQueue(),
     biometricCredentialKeyManager: (any BiometricCredentialKeyManagerProtocol)? = nil,
     biometricCredentialStore: (any BiometricCredentialLocalStoreProtocol)? = nil,
     telemetryCollector: (any TelemetryCollectorProtocol)? = nil
@@ -42,7 +43,6 @@ final class MockDependencyContainer: Dependencies {
     let resolvedAppLocalKeychain = appLocalKeychain ?? resolvedKeychain
     self.keychain = resolvedKeychain
     self.appLocalKeychain = resolvedAppLocalKeychain
-    let cacheWrites = KeychainWriteQueue()
     self.cacheWrites = cacheWrites
     identityStore = ClerkIdentityStore(
       keychain: identityKeychain ?? resolvedKeychain,

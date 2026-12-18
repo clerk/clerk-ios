@@ -26,6 +26,36 @@ struct SessionAuthorizationTests {
     )
   }
 
+  @Test(arguments: [
+    (previous: [30, -1], incoming: [31, -1], changes: false),
+    (previous: [30, 5], incoming: [30, 6], changes: false),
+    (previous: [30, -1], incoming: [0, -1], changes: true),
+    (previous: [30, 5], incoming: [31, 0], changes: true),
+    (previous: [30, -1], incoming: [30, 0], changes: true),
+    (previous: [30, 0], incoming: [30, -1], changes: true),
+    (previous: [30, -1], incoming: [30], changes: true),
+  ])
+  func onlyAFreshlyVerifiedOrEnrolledFactorChangesAuthorization(previous: [Int], incoming: [Int], changes: Bool) {
+    #expect(
+      SessionAuthorization.tokenChangesAuthorization(
+        from: TokenResource(jwt: jwtWithClaims(sid: "sess_1", fva: previous, issuedAt: 1000)),
+        to: TokenResource(jwt: jwtWithClaims(sid: "sess_1", fva: incoming, issuedAt: 1060))
+      ) == changes
+    )
+  }
+
+  @Test
+  func changedFeaturesOrPlansChangeAuthorization() {
+    func token(fea: String? = nil, pla: String? = nil, fva: [Int]? = [0, -1]) -> TokenResource {
+      TokenResource(jwt: jwtWithClaims(sid: "sess_1", fea: fea, pla: pla, fva: fva, issuedAt: 1000))
+    }
+    let previous = token()
+
+    #expect(SessionAuthorization.tokenChangesAuthorization(from: previous, to: token(fea: "u:widgets")))
+    #expect(SessionAuthorization.tokenChangesAuthorization(from: previous, to: token(pla: "u:gold")))
+    #expect(SessionAuthorization.tokenChangesAuthorization(from: previous, to: token(fva: nil)))
+  }
+
   @Test
   func decodesFactorVerificationAge() throws {
     let json = """

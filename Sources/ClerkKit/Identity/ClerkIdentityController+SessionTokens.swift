@@ -72,7 +72,7 @@ extension ClerkIdentityController {
   }
 
   @discardableResult
-  func updateSessionToken(_ token: TokenResource, for request: SessionTokenRequest) -> TokenResource? {
+  func updateSessionToken(_ token: TokenResource, for request: SessionTokenRequest, forced: Bool = false) -> TokenResource? {
     guard let session = currentSession(for: request), tokenMatchesSession(token, session: session),
           let clerk, var client = clerk.client,
           let index = client.sessions.firstIndex(where: { $0.id == session.id })
@@ -83,9 +83,13 @@ extension ClerkIdentityController {
       invalidatedSessionTokens.remove(session.id)
     }
     let didChange = freshest != session.lastActiveToken
+    client.sessions[index].lastActiveToken = freshest
+    let forcedSave = forced && (wasReusable || freshest == token)
+    if forcedSave || (didChange && persistsRefreshedToken(freshest, in: session, wasReusable: wasReusable)) {
+      cacheClientWithoutIdentityChange(client)
+    }
     if didChange {
-      client.sessions[index].lastActiveToken = freshest
-      applyClientWithoutIdentityChange(client)
+      clerk.setClientFromIdentityController(client)
     }
     if didChange || (!wasReusable && freshest == token) {
       clerk.auth.send(.tokenRefreshed(token: freshest.jwt))
@@ -93,11 +97,17 @@ extension ClerkIdentityController {
     return freshest
   }
 
-  private func applyClientWithoutIdentityChange(_ client: Client) {
+  private func cacheClientWithoutIdentityChange(_ client: Client) {
     if let store = clerk?.dependencies.identityStore, let currentDeviceToken {
       store.cacheClient(client, serverDate: lastServerDate, for: currentDeviceToken)
     }
-    clerk?.setClientFromIdentityController(client)
+  }
+
+  private func persistsRefreshedToken(_ token: TokenResource, in session: Session, wasReusable: Bool) -> Bool {
+    guard let previous = session.lastActiveToken, tokenMatchesSession(previous, session: session), wasReusable,
+          clerk?.dependencies.cacheWrites.callingThreadWrites.contains(.set) == true
+    else { return true }
+    return SessionAuthorization.tokenChangesAuthorization(from: previous, to: token)
   }
 
   private func tokenMatchesSession(_ token: TokenResource, session: Session) -> Bool {
