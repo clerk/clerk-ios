@@ -299,25 +299,14 @@ struct OrganizationInviteEmailAddresses: Equatable {
   }
 
   mutating func splitDraft(changedFrom oldDraft: String) {
-    let insertion = draft.insertion(replacing: oldDraft)
-    let wasInsertedAtOnce = insertion.count > 1
-    let insertedADelimiter = insertion.unicodeScalars.contains { Self.delimiters.contains($0) }
+    let wasInsertedAtOnce = draft.count - oldDraft.count > 1
+    let addedADelimiter = Self.delimiterCount(in: draft) > Self.delimiterCount(in: oldDraft)
     let appendedAfterADelimiter = draft.hasPrefix(oldDraft)
       && (oldDraft.unicodeScalars.last.map { Self.delimiters.contains($0) } ?? true)
     let insertedAPiece = appendedAfterADelimiter && wasInsertedAtOnce
-    let appendedAnotherAddress = wasInsertedAtOnce
-      && draft.hasPrefix(oldDraft)
-      && Self.firstPiece(of: insertion).contains("@")
-      && Self.lastPiece(of: oldDraft).contains("@")
-    guard insertedADelimiter || insertedAPiece || appendedAnotherAddress else { return }
+    guard addedADelimiter || insertedAPiece else { return }
 
-    let endedWithADelimiter = insertion.unicodeScalars.last.map { Self.delimiters.contains($0) } ?? false
-    let reachedTheLastPiece = !endedWithADelimiter
-      && !draft[insertion.endIndex...].unicodeScalars.contains { Self.delimiters.contains($0) }
-    if appendedAnotherAddress {
-      draft = oldDraft + " " + insertion
-    }
-    split(lastPieceIsFinished: wasInsertedAtOnce && reachedTheLastPiece)
+    split(lastPieceIsFinished: wasInsertedAtOnce)
   }
 
   mutating func commitDraft() {
@@ -366,16 +355,12 @@ struct OrganizationInviteEmailAddresses: Equatable {
     }
   }
 
-  private static func firstPiece(of text: some StringProtocol) -> String {
-    String(text).components(separatedBy: delimiters).first ?? ""
-  }
-
-  private static func lastPiece(of text: String) -> String {
-    text.components(separatedBy: delimiters).last ?? ""
-  }
-
   private func isNewTag(_ emailAddress: String) -> Bool {
     Self.isValid(emailAddress) && !tags.contains(emailAddress)
+  }
+
+  private static func delimiterCount(in text: String) -> Int {
+    text.unicodeScalars.count { delimiters.contains($0) }
   }
 
   private static func isValid(_ emailAddress: String) -> Bool {
