@@ -13,6 +13,10 @@ struct MigratingKeychainStorage: KeychainStorage {
     self.init(primary: primary, fallbacks: [fallback])
   }
 
+  var supportsBackgroundSets: Bool {
+    primary.supportsBackgroundSets
+  }
+
   func set(_ data: Data, forKey key: String) throws {
     try primary.set(data, forKey: key)
   }

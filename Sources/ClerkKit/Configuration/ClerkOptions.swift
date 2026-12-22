@@ -30,6 +30,18 @@ extension Clerk {
         self.accessGroup = accessGroup
       }
 
+      private(set) var prefersDataProtectionForDeviceToken = false
+
+      #if os(macOS)
+      /// Uses the app's private data protection keychain for the device token when available.
+      /// Existing tokens are read from the file-based keychain on first use. Older builds
+      /// cannot read tokens subsequently rotated in the data protection keychain.
+      public init(service: String, prefersDataProtectionForDeviceToken: Bool) {
+        self.init(service: service)
+        self.prefersDataProtectionForDeviceToken = prefersDataProtectionForDeviceToken
+      }
+      #endif
+
       var normalizedAccessGroup: String? {
         guard let accessGroup = accessGroup?.trimmingCharacters(in: .whitespacesAndNewlines),
               !accessGroup.isEmpty

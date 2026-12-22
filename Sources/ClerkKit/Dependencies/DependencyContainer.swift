@@ -205,7 +205,7 @@ final class DependencyContainer: Dependencies {
       return KeychainStorages(
         shared: configured,
         appLocal: appLocal.storage,
-        identity: configured,
+        identity: config.prefersDataProtectionForDeviceToken ? appLocal.storage : configured,
         identityIsInAccessGroup: false,
         cacheKeychain: appLocal.cacheKeychain
       )

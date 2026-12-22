@@ -123,6 +123,34 @@ struct DependencyContainerKeychainTests {
   #if os(macOS)
   @Test
   @MainActor
+  func deviceTokenRotationUsesOnlyAnAuthorizedPrivateDataProtectionKeychain() throws {
+    for identifier in [nil, "TEAM.com.example.app"] {
+      let container = try DependencyContainer(
+        publishableKey: testPublishableKey,
+        options: .init(keychainConfig: .init(service: "service", prefersDataProtectionForDeviceToken: true)),
+        runtimeScope: ClerkRuntimeScope(),
+        applicationIdentifierEntitlementProvider: { identifier }
+      )
+      let storage = container.identityStore.keychain
+      #expect(storage.supportsBackgroundSets == (identifier != nil))
+      #expect(!container.identityIsInAccessGroup)
+      if let identifier {
+        let migrating = try #require(storage as? MigratingKeychainStorage)
+        let primary = try #require(migrating.primary as? SystemKeychain)
+        #expect(primary.service == "service")
+        #expect(primary.accessGroup == identifier)
+        #expect(primary.useDataProtectionKeychain)
+        let legacy = try #require(migrating.fallbacks.first as? SystemKeychain)
+        #expect(legacy.service == "service")
+        #expect(!legacy.useDataProtectionKeychain)
+      } else {
+        #expect(storage is SystemKeychain)
+      }
+    }
+  }
+
+  @Test
+  @MainActor
   func withoutAnAccessGroupPrivateStateMovesToTheDataProtectionKeychainWhenTheAppMayUseIt() throws {
     let container = try DependencyContainer(
       publishableKey: testPublishableKey,

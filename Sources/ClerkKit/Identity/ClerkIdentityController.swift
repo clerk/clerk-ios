@@ -11,6 +11,7 @@ final class ClerkIdentityController {
 
   private(set) var currentDeviceToken: String?
   private var hydrationFailed = false
+  private var rotationWaiters: [CheckedContinuation<Void, Never>]?
 
   var sessionTokenGenerations: [String: UInt64] = [:]
   var sessionTokenEpoch: UInt64 = 0
@@ -112,9 +113,18 @@ extension ClerkIdentityController {
     return true
   }
 
+  func waitForDeviceTokenRotation() async throws {
+    guard rotationWaiters != nil, let runtime = clerk?.runtime else { return }
+    while rotationWaiters != nil {
+      await withCheckedContinuation { rotationWaiters?.append($0) }
+    }
+    guard clerk?.runtime === runtime, runtime.isCurrent else { throw CancellationError() }
+  }
+
   func captureRequestIdentity(
     startupClientRefreshTakeoverID: UUID? = nil
   ) async throws -> ClerkIdentityRequestSnapshot {
+    try await waitForDeviceTokenRotation()
     guard let clerk else { throw CancellationError() }
     adoptStoredDeviceToken()
     clerk.runtime.startupClientRefreshTakeover.beginIfNeeded(
@@ -144,6 +154,7 @@ extension ClerkIdentityController {
   }
 
   func compareAndSetDeviceToken(_ deviceToken: String?, expected: String?) async throws -> Bool {
+    try await waitForDeviceTokenRotation()
     adoptStoredDeviceToken()
     guard currentDeviceToken == expected else { return false }
     guard deviceToken != expected else { return true }
@@ -182,9 +193,13 @@ extension ClerkIdentityController {
     _ identity: ClerkIdentitySnapshot,
     fenceResponses: Bool = false,
     preservingInvalidatedSessionTokens invalidatedSessionIds: Set<String> = [],
-    authFlowUpdate: AuthFlowIdentityUpdate = .ordinary
+    authFlowUpdate: AuthFlowIdentityUpdate = .ordinary,
+    persistedRotation: String? = nil
   ) throws {
-    prepareSessionTokensForIdentityChange(to: identity)
+    let alreadyPersisted = persistedRotation != nil && persistedRotation == identity.deviceToken
+    if !alreadyPersisted {
+      prepareSessionTokensForIdentityChange(to: identity)
+    }
     let tokenChanged = identity.deviceToken != currentDeviceToken
     let reconciled = reconcilingSessionTokens(in: identity)
     var identity = reconciled.identity
@@ -197,7 +212,7 @@ extension ClerkIdentityController {
       )
     }
     if let store, identity.deviceToken != nil || identity.client == nil {
-      if tokenChanged {
+      if tokenChanged, !alreadyPersisted {
         try store.saveDeviceToken(identity.deviceToken)
       }
       if endsSignedInSession(identity.client) {
@@ -239,27 +254,37 @@ extension ClerkIdentityController {
 }
 
 extension ClerkIdentityController {
+  private func resolvedIdentity(for context: ClientSyncResponseContext, clerk: Clerk) throws -> ClerkIdentitySnapshot? {
+    try context.resolvedIdentityPayload(
+      currentDeviceToken: currentDeviceToken,
+      currentClient: clerk.client,
+      currentServerDate: lastServerDate
+    )
+  }
+
+  #if os(macOS)
+  private func finishDeviceTokenRotation() {
+    if let waiters = rotationWaiters {
+      rotationWaiters = nil
+      waiters.forEach { $0.resume() }
+    }
+  }
+  #endif
+
   func applyNetworkResponse(_ context: ClientSyncResponseContext) async throws {
     if let clerk, let store,
-       let incoming = try? context.resolvedIdentityPayload(
-         currentDeviceToken: currentDeviceToken,
-         currentClient: clerk.client,
-         currentServerDate: lastServerDate
-       ),
+       let incoming = try? resolvedIdentity(for: context, clerk: clerk),
        endsSignedInSession(incoming.client)
     {
       let runtime = clerk.runtime
       await store.cacheWrites.waitForPendingWrites()
       guard clerk.runtime === runtime, runtime.isCurrent else { throw CancellationError() }
     }
+    try await waitForDeviceTokenRotation()
     guard let clerk else { throw CancellationError() }
     adoptStoredDeviceToken()
 
-    guard let identity = try context.resolvedIdentityPayload(
-      currentDeviceToken: currentDeviceToken,
-      currentClient: clerk.client,
-      currentServerDate: lastServerDate
-    ), responseCanBeAccepted(
+    guard var identity = try resolvedIdentity(for: context, clerk: clerk), responseCanBeAccepted(
       identity.client,
       responseSequence: context.responseSequence,
       serverDate: context.serverDate,
@@ -269,10 +294,30 @@ extension ClerkIdentityController {
       return
     }
 
-    try commit(identity, authFlowUpdate: authFlowUpdate(
-      for: context.completedAuthFlow,
-      ownerId: context.authFlowRegistrationId
-    ))
+    var persistedRotation: String?
+    #if os(macOS)
+    defer { finishDeviceTokenRotation() }
+    if case .absent = context.update, let token = identity.deviceToken,
+       currentDeviceToken != nil, currentDeviceToken != token, clerk.client != nil,
+       !hydrationFailed, !clerk.dependencies.identityIsInAccessGroup,
+       let store, store.keychain.supportsBackgroundSets
+    {
+      let runtime = clerk.runtime
+      let generation = clientResponseGeneration
+      rotationWaiters = []
+      prepareSessionTokensForIdentityChange(to: identity)
+      try await store.cacheWrites.writeAndWait {
+        try store.saveDeviceToken(token)
+      }
+      guard clerk.runtime === runtime, runtime.isCurrent, generation == clientResponseGeneration,
+            let current = try resolvedIdentity(for: context, clerk: clerk)
+      else { throw CancellationError() }
+      identity = current
+      persistedRotation = token
+    }
+    #endif
+    let update = authFlowUpdate(for: context.completedAuthFlow, ownerId: context.authFlowRegistrationId)
+    try commit(identity, authFlowUpdate: update, persistedRotation: persistedRotation)
     responseOrderingGate.record(sequence: context.responseSequence)
     emitAcceptedAuthCompletion(context.completedAuthFlow, clerk: clerk)
   }

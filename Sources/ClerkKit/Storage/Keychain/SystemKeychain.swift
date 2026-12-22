@@ -33,6 +33,10 @@ struct SystemKeychain: KeychainStorage {
     self.secItemClient = secItemClient
   }
 
+  var supportsBackgroundSets: Bool {
+    useDataProtectionKeychain
+  }
+
   func set(_ data: Data, forKey key: String) throws {
     var addQuery = baseQuery(for: key)
     addQuery[kSecAttrAccessible as String] = accessibility.secValue

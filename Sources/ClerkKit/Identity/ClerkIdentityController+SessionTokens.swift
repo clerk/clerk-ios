@@ -40,6 +40,11 @@ extension ClerkIdentityController {
     !invalidatedSessionTokens.contains(sessionId)
   }
 
+  func sessionTokenRequest(afterPendingRotationFor session: Session) async throws -> SessionTokenRequest {
+    try await waitForDeviceTokenRotation()
+    return makeSessionTokenRequest(for: session)
+  }
+
   func makeSessionTokenRequest(for session: Session) -> SessionTokenRequest {
     adoptStoredDeviceToken()
     let current = clerk?.client?.activeSessions.first { $0.id == session.id }

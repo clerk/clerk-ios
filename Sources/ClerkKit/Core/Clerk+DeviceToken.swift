@@ -48,6 +48,7 @@ extension Clerk {
   @_spi(FrameworkIntegration)
   @discardableResult
   public func updateDeviceToken(_ token: String) async throws -> Client? {
+    try await identityController.waitForDeviceTokenRotation()
     try runtimeScope.validateStableRuntime()
     guard let normalizedToken = Optional(token).nilIfEmpty else {
       throw DeviceTokenError.emptyToken

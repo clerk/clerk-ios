@@ -481,6 +481,7 @@ extension Clerk {
     let runtime = runtimeScope
     let clientResponseGeneration = clientResponseGeneration
     let response = try await dependencies.transport.send(ClientAPI.get(skipClientId: skipClientId))
+    try await identityController.waitForDeviceTokenRotation()
     try Task.checkCancellation()
     try runtime.validateStableRuntime()
     if let responseClient = response.value.response {

@@ -34,7 +34,7 @@ actor SessionTokenFetcher {
     onInFlightTaskShared: (@Sendable (UUID) -> Void)? = nil
   ) async throws -> TokenResource? {
     let runtime = try await Clerk.requireStableRuntime()
-    let context = try await runtime.requireCurrentClerk().identityController.makeSessionTokenRequest(for: session)
+    let context = try await runtime.requireCurrentClerk().identityController.sessionTokenRequest(afterPendingRotationFor: session)
     let tokenGeneration = context.tokenGeneration
     let cacheKey = context.session.tokenCacheKey(template: options.template)
 
@@ -128,7 +128,7 @@ actor SessionTokenFetcher {
   @discardableResult @MainActor
   func fetchToken(_ session: Session, options: Session.GetTokenOptions = .init()) async throws -> TokenResource? {
     let runtime = try Clerk.requireStableRuntime()
-    let context = try runtime.requireCurrentClerk().identityController.makeSessionTokenRequest(for: session)
+    let context = try await runtime.requireCurrentClerk().identityController.sessionTokenRequest(afterPendingRotationFor: session)
     return try await fetchToken(
       context,
       options: options,

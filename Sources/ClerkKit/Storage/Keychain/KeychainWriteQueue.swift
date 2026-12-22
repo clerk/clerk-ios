@@ -60,6 +60,15 @@ final class KeychainWriteQueue: @unchecked Sendable {
     queue.sync {}
   }
 
+  @MainActor
+  func writeAndWait(_ write: @escaping @Sendable () throws -> Void) async throws {
+    try await withCheckedThrowingContinuation { (continuation: CheckedContinuation<Void, Error>) in
+      queue.async {
+        continuation.resume(with: Result { try write() })
+      }
+    }
+  }
+
   func waitForPendingWrites() async {
     await withCheckedContinuation { continuation in
       queue.async { continuation.resume() }

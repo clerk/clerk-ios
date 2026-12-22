@@ -38,6 +38,7 @@ enum KeychainError: Error, LocalizedError {
 }
 
 protocol KeychainStorage: Sendable {
+  var supportsBackgroundSets: Bool { get }
   func set(_ data: Data, forKey key: String) throws
   func data(forKey key: String) throws -> Data?
   func deleteItem(forKey key: String) throws
@@ -45,6 +46,10 @@ protocol KeychainStorage: Sendable {
 }
 
 extension KeychainStorage {
+  var supportsBackgroundSets: Bool {
+    false
+  }
+
   func set(_ value: String, forKey key: String) throws {
     try set(Data(value.utf8), forKey: key)
   }

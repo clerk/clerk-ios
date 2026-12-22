@@ -210,6 +210,155 @@ struct ClerkIdentityControllerTests {
     #expect(keychain.isEmpty)
   }
 
+  #if os(macOS)
+  @Test
+  func rotatingDeviceTokenPersistsOffMainBeforePublishing() async throws {
+    let keychain = ThreadRecordingKeychain()
+    let (clerk, _) = makeClerk(identityKeychain: keychain, clientKeychain: InMemoryKeychain())
+    try clerk.seedIdentity(deviceToken: "original", client: makeClient(id: "active"))
+    let originalWrites = keychain.mainThreadWrites
+    let generation = clerk.clientResponseGeneration
+    var durableToken: String?
+    let observer = ClientChangeObserver {
+      durableToken = try? clerk.dependencies.identityStore.deviceToken()
+    }
+    clerk.runtime.internalStateChanges.addObserver(observer)
+
+    try await clerk.identityController.applyNetworkResponse(rotation(clerk))
+    await clerk.waitForCacheWrites()
+
+    #expect(keychain.mainThreadWrites == originalWrites)
+    #expect(keychain.backgroundWrites == [ClerkKeychainKey.clerkDeviceToken.rawValue])
+    #expect(durableToken == "rotated")
+    #expect(clerk.deviceToken == "rotated")
+    #expect(clerk.clientResponseGeneration != generation)
+    #expect(try clerk.dependencies.identityStore.load()?.client?.id == "active")
+  }
+
+  @Test
+  func failedRotationKeepsTheOriginalIdentity() async throws {
+    let keychain = FailableIdentityKeychain()
+    let (clerk, _) = makeClerk(identityKeychain: keychain, clientKeychain: InMemoryKeychain())
+    try clerk.seedIdentity(deviceToken: "original", client: makeClient(id: "active"))
+    let generation = clerk.clientResponseGeneration
+    let active = try #require(clerk.session)
+    keychain.failsWrites = true
+
+    await #expect(throws: FailableIdentityKeychain.Failure.write) {
+      try await clerk.identityController.applyNetworkResponse(rotation(clerk))
+    }
+
+    #expect(clerk.deviceToken == "original")
+    #expect(clerk.clientResponseGeneration == generation)
+    #expect(!clerk.identityController.canReuseSessionToken(sessionId: active.id))
+    #expect(try clerk.dependencies.identityStore.load()?.client?.id == "active")
+    keychain.failsWrites = false
+    try await clerk.identityController.applyNetworkResponse(rotation(clerk))
+    #expect(clerk.deviceToken == "rotated")
+  }
+
+  @Test
+  func delayedRotationPreservesRequestOrdering() async throws {
+    let keychain = StalledWriteKeychain()
+    let (clerk, _) = makeClerk(identityKeychain: keychain, clientKeychain: InMemoryKeychain())
+    try keychain.seed(Data("original".utf8), forKey: ClerkKeychainKey.clerkDeviceToken.rawValue)
+    try clerk.dependencies.identityStore.saveClient(makeClient(id: "active"), serverDate: nil, for: "original")
+    clerk.identityController.hydrate()
+    let stale = context(.client(makeClient(id: "previous")), token: .absent, requestToken: "original", clerk: clerk, sequence: 2)
+    DispatchQueue.global().asyncAfter(deadline: .now() + 2) { keychain.release() }
+    let update = Task { try await clerk.identityController.applyNetworkResponse(rotation(clerk)) }
+    await keychain.waitUntilWriteStarts()
+
+    #expect(!keychain.hasBeenReleased)
+    #expect(clerk.deviceToken == "original")
+    let session = try #require(clerk.session)
+    let refreshed = Task { try await clerk.identityController.sessionTokenRequest(afterPendingRotationFor: session) }
+    let request = Task { try await clerk.identityController.captureRequestIdentity() }
+    let response = Task { try await clerk.identityController.applyNetworkResponse(stale) }
+    await Task.yield()
+    keychain.release()
+    try await update.value
+    try await response.value
+    let identity = try await request.value
+    let refreshedSession = try await refreshed.value
+    #expect(refreshedSession.clientResponseGeneration == clerk.clientResponseGeneration)
+    #expect(identity.deviceToken == "rotated")
+    #expect(try clerk.dependencies.identityStore.deviceToken() == "rotated")
+    #expect(clerk.client?.id == "active")
+  }
+
+  @Test
+  func sharedIdentityKeepsItsOriginalWriteOrdering() async throws {
+    let keychain = ThreadRecordingKeychain()
+    let (clerk, _) = makeClerk(
+      identityKeychain: keychain, clientKeychain: InMemoryKeychain(), identityIsInAccessGroup: true
+    )
+    try clerk.seedIdentity(deviceToken: "original", client: makeClient(id: "active"))
+    try await clerk.identityController.applyNetworkResponse(rotation(clerk))
+    await clerk.waitForCacheWrites()
+    #expect(clerk.deviceToken == "rotated")
+    #expect(keychain.backgroundWrites.isEmpty)
+    #expect(keychain.mainThreadWrites.count == 2)
+  }
+
+  @Test
+  func legacyIdentitySurvivesMigrationRotationAndClear() async throws {
+    let oldStorage = InMemoryKeychain()
+    let primary = ThreadRecordingKeychain()
+    let clientStorage = InMemoryKeychain()
+    let (legacy, _) = makeClerk(identityKeychain: oldStorage, clientKeychain: clientStorage)
+    try legacy.seedIdentity(deviceToken: "original", client: makeClient(id: "active"))
+    let identity = MigratingKeychainStorage(primary: primary, fallback: oldStorage)
+    let (clerk, _) = makeClerk(identityKeychain: identity, clientKeychain: clientStorage)
+    clerk.identityController.hydrate()
+    #expect(clerk.deviceToken == "original")
+    #expect(clerk.client?.id == "active")
+
+    try await clerk.identityController.applyNetworkResponse(rotation(clerk))
+    await clerk.waitForCacheWrites()
+    let (relaunched, _) = makeClerk(identityKeychain: identity, clientKeychain: clientStorage)
+    relaunched.identityController.hydrate()
+    #expect(relaunched.deviceToken == "rotated")
+    #expect(relaunched.client?.id == "active")
+    try relaunched.clearKeychainItems()
+    #expect(try relaunched.dependencies.identityStore.load() == nil)
+    #expect(try legacy.dependencies.identityStore.load() == nil)
+    #expect(try !primary.hasItem(forKey: ClerkKeychainKey.clerkDeviceToken.rawValue))
+  }
+
+  @Test
+  func clearDuringRotationDoesNotRestoreTheSession() async throws {
+    let keychain = StalledWriteKeychain()
+    let (clerk, _) = makeClerk(identityKeychain: keychain, clientKeychain: InMemoryKeychain())
+    try keychain.seed(Data("original".utf8), forKey: ClerkKeychainKey.clerkDeviceToken.rawValue)
+    try clerk.dependencies.identityStore.saveClient(makeClient(id: "active"), serverDate: nil, for: "original")
+    clerk.identityController.hydrate()
+    DispatchQueue.global().asyncAfter(deadline: .now() + 2) { keychain.release() }
+    let rotation = Task { try await clerk.identityController.applyNetworkResponse(self.rotation(clerk)) }
+    await keychain.waitUntilWriteStarts()
+    #expect(!keychain.hasBeenReleased)
+    keychain.release()
+    try clerk.clearKeychainItems()
+    await #expect(throws: CancellationError.self) { try await rotation.value }
+    let request = try await clerk.identityController.captureRequestIdentity()
+    #expect(request.deviceToken == nil)
+    #expect(clerk.client == nil)
+    #expect(try clerk.dependencies.identityStore.load() == nil)
+  }
+
+  private func rotation(_ clerk: Clerk) -> ClientSyncResponseContext {
+    ClientSyncResponseContext(
+      update: .absent,
+      deviceTokenUpdate: .set("rotated"),
+      requestDeviceToken: "original",
+      serverDate: date(200),
+      isCanonicalClientRequest: false,
+      clientResponseGeneration: clerk.clientResponseGeneration,
+      responseSequence: 1
+    )
+  }
+  #endif
+
   @Test
   func tokenRotationFencesResponsesForTheOldToken() async throws {
     let (clerk, _) = makeClerk()
@@ -647,3 +796,23 @@ private final class ReadFailingKeychain: @unchecked Sendable, KeychainStorage {
     try backing.hasItem(forKey: key)
   }
 }
+
+#if os(macOS)
+extension ThreadRecordingKeychain {
+  var supportsBackgroundSets: Bool {
+    true
+  }
+}
+
+extension FailableIdentityKeychain {
+  var supportsBackgroundSets: Bool {
+    true
+  }
+}
+
+extension StalledWriteKeychain {
+  var supportsBackgroundSets: Bool {
+    true
+  }
+}
+#endif
